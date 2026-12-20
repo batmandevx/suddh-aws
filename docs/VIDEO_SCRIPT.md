@@ -21,98 +21,108 @@ phone 20 cm from your mouth.
 
 ---
 
-## 0:00–0:08 · Hook
+## Agenda
 
-**Shot:** close-up, slow motion: milk poured into a steel glass. Black screen for one second.
-**On screen:** "16 people died." Then: "Andhra Pradesh, 2026. Contaminated milk."
+| Time | Block | What it proves |
+|---|---|---|
+| 0:00 | Hook | Why it matters, in 10 seconds |
+| 0:10 | The winter glass | The problem is real and in every home |
+| 0:35 | Agenda | What the judges will see |
+| 0:42 | Live test | It works offline on a normal phone |
+| 1:20 | Careful AI | Polly, Bedrock vote, Strands agent with Guardrails |
+| 1:38 | More than milk | Breadth |
+| 1:50 | Kitchen to street | The AWS data flow, privacy, proof |
+| 2:25 | Built on AWS | Technical depth, tested live |
+| 2:45 | Close | Emotion and the ask |
 
-> "Sixteen people in Andhra Pradesh died this year / after drinking milk."
+About 400 words of voiceover. Pause at each `/`.
 
-## 0:08–0:30 · The winter glass
+## 0:00–0:10 · Hook
 
-**Shot:** a mother's hands giving a warm glass of haldi doodh to a child (or your own family). Then the news
-clippings section of the website, scrolling slowly.
-**On screen:** "1 in 6 food samples failed safety tests · FSSAI 2025-26" and "Lab test: ₹500+, days to wait".
+**Shot:** slow-motion milk poured into a steel glass. One second of black. Then the Siasat headline.
+**On screen:** "16 people died." / "Andhra Pradesh, 2026. Contaminated milk."
+
+> "Sixteen people in Andhra Pradesh died this year / after drinking milk. / The vendor knew. / The families
+> didn't. / They had no way to check."
+
+## 0:10–0:35 · The winter glass
+
+**Shot:** a mother's hands giving haldi doodh to a child at night. Then the website's facts row and body organs
+section, scrolling.
+**On screen:** "1 in 6 food samples failed · FSSAI 2025-26" / "Dairy: 37% failed" / "Lab test: ₹500+, days".
 
 > "Every winter, our mothers hand us a warm glass of milk, / with so much love. / But one in six food samples
-> tested in India fails safety standards. / Watered milk means children miss a third of their protein and calcium.
-> Urea and detergent hurt the kidneys and liver. / And at home, there is no way to know. / A lab test costs five
-> hundred rupees and takes days."
+> tested in India fails safety standards. / For milk, more than one in three. / Watered milk robs children of
+> protein and calcium. / Urea and detergent damage the kidneys and liver. / A lab test costs five hundred rupees
+> and takes days. / So nobody checks."
 
-## 0:30–0:38 · Agenda
+## 0:35–0:42 · Agenda
 
-**Shot:** you holding the phone with the Shuddh home screen visible.
-**On screen:** three lines appearing one by one: "1. Test it at home" · "2. Warn the street" · "3. Built on AWS".
+**Shot:** you holding the phone on the Shuddh home screen.
+**On screen:** "1. Test at home · 2. Warn the street · 3. Built on AWS".
 
-> "This is Shuddh. / In the next two minutes: / a live test on this phone, / how one kitchen's result warns the
-> whole street, / and how AWS makes it work."
+> "This is Shuddh. / In two minutes: / a live test, / how one kitchen warns a whole street, / and how AWS runs
+> it."
 
-## 0:38–1:15 · Live test: milk
+## 0:42–1:20 · Live test (airplane mode on)
 
-**Shot (phone recording):** Home → the Winter kitchen check card → tap Haldi doodh → Purity → Milk → follow the
-on-screen steps with the watered glass → verdict screen. Cut in a kitchen shot of the torch shining into the glass.
-**On screen:** "No internet needed" while the test runs.
+**Shot (phone recording):** Home → Winter kitchen check card (hold 2 seconds) → Haldi doodh → Purity → Milk, with
+the watered glass → verdict. Cut in a close-up of the torch on the glass. Show the airplane-mode icon.
+**On screen:** "No internet" / "3 independent checks".
 
-> "It even knows the season. / Winter kitchen check: / haldi doodh, mustard oil, paneer, honey. / I'll test this
-> milk. / The torch shines into the glass and the camera measures how the light scatters. / Water doesn't scatter
-> light; milk does. / Three independent checks vote, and the app says how sure it is. / This sample has about
-> [say the real number] percent added water. / All of this runs on the phone, with no internet."
+> "It knows the season: / a winter kitchen check, one tap from each test. / The torch shines into the milk, / and
+> the camera measures how the light scatters. / Fat and protein scatter light. Water doesn't. / Three independent
+> checks vote. / When they disagree, it asks for a retake instead of guessing. / This sample: about [say the real
+> number] percent added water. / And look: airplane mode. / Every test runs on the phone. Free, no account."
 
-## 1:15–1:30 · Amazon Polly and Bedrock
+## 1:20–1:38 · Careful AI (airplane mode off; cut here)
 
-**Shot:** tap "🔊 Listen in Hindi (AWS Polly)" and let two seconds of the Hindi voice play. Then show the
-"Cloud AI" vote line on the verdict.
+**Shot:** tap "🔊 Listen in Hindi (AWS Polly)", play 2 seconds. Show the "Cloud AI" vote line. Flash the Bedrock
+Guardrails page.
 
-> "For people who can't read the screen, / Amazon Polly speaks the result in Hindi. / And if you allow it,
-> Amazon Bedrock Nova looks at the photo as one more vote. / Capped, so it can support the phone, but never
-> overrule it."
+> "Amazon Polly speaks the result in Hindi. / If you allow it, Amazon Bedrock Nova adds a fourth vote, / capped,
+> so it can support the phone but never overrule it. / Questions go to a Strands agent behind Bedrock
+> Guardrails."
 
-## 1:30–1:45 · More than milk
+## 1:38–1:50 · More than milk
 
-**Shot:** quick cuts, about 2 seconds each: Fruit polish on an apple, knocking a coconut for Ripeness, Grain Scan
-on a plate of dal, Label Lens on a packet, the CrispRoots farm twin.
-**On screen:** "Wax on fruit · Ripeness by sound · Stones in grain · FSSAI licence · Farm twin".
+**Shot:** about 2 seconds each: Fruit polish on an apple, knocking a coconut, Grain Scan on dal, Oil Check, Sensor
+Lab spice check, Label Lens on a packet.
 
-> "And it's more than milk. / Wax on fruit, / ripeness by sound, / stones in grain, / the FSSAI licence on a
-> packet, / and a digital twin for the farmer who grows it."
+> "Wax on fruit. / Ripeness by sound. / Stones in dal. / Reused oil. / Lead in haldi. / The FSSAI licence on a
+> packet."
 
-## 1:45–2:15 · From one kitchen to the whole street
+## 1:50–2:25 · Kitchen to street
 
-**Shot:** on the verdict, tap Join → the consent dialog (pause so viewers can read it) → saved. Cut to the laptop:
-refresh the DynamoDB `reports` table and point at the new item. Then the website's live map with the red pin.
-Then on the phone: Send to food officer → tap Telugu in the language bar → Yes, send.
-**On screen:** "Location rounded to 1 km · Vendor name hashed · No photos".
+**Shot:** tap Join → consent dialog (hold so it can be read). Laptop: refresh the DynamoDB `reports` table, point
+at the new item. The live map with the red pin. Phone: Send to food officer → Telugu. Second phone scans the
+report QR → "Report on record".
+**On screen:** "Location rounded to 1 km · Vendor name hashed · No photos" / "Locked in S3 Object Lock".
 
-> "With one tap, the result joins the community map, anonymously. / It lands in DynamoDB, / and DynamoDB Streams
-> re-scores the area in seconds. / An area only turns red after three unsafe tests from different sources, / so one
-> angry customer can't ruin an honest vendor. / Then, Send to food officer: / Amazon Translate writes it in the
-> officer's language, / and SES emails it."
+> "One result can protect a street. / With one tap, and only with consent, it's shared anonymously: / location
+> rounded to a kilometre, vendor name hashed, no photos. / DynamoDB Streams re-score the area in seconds. / It
+> turns red only after three unsafe tests from different sources, / so one angry customer can't ruin an honest
+> seller. / SNS alerts the food officer. / Amazon Translate writes the complaint in the officer's language, / and
+> the report is locked in S3 Object Lock. / Scan the QR, and anyone can prove it was never changed."
 
-## 2:15–2:30 · Proof
+## 2:25–2:45 · Built on AWS
 
-**Shot:** a second phone scans the QR code on the report PDF → the verify page says "Report on record".
-**On screen:** "Locked in Amazon S3 Object Lock for 30 days".
+**Shot:** README architecture diagram, zooming along the flow. Terminal: `python3 cloud/smoke.py dev`, 12 PASS
+lines. CloudWatch dashboard.
+**On screen:** "1 template · 7 Lambda functions · 12/12 live checks · 271 tests".
 
-> "Every report is locked in S3 Object Lock. / Scan the QR code, / and anyone can check it was never changed."
+> "One CloudFormation template: / API Gateway, seven Lambda functions, DynamoDB, EventBridge, / Bedrock with
+> Guardrails, Polly, Translate, Rekognition, / S3, SES, Amplify and Amazon Location. / Twelve live checks pass end
+> to end, / and two hundred seventy-one tests run on every build."
 
-## 2:30–2:48 · Built on AWS
+## 2:45–2:58 · Close
 
-**Shot:** the README architecture diagram (zoom slowly), then the terminal running `python3 cloud/smoke.py dev`
-with the PASS lines scrolling, then the CloudWatch dashboard and the Bedrock Guardrails page.
-**On screen:** "12 of 12 live AWS checks passing".
+**Shot:** the kitchen, steam rising from the glass, a child's hands taking it. Then the website's download button
+and QR code.
+**On screen:** "Shuddh · Free on Android" / the site address.
 
-> "Under the hood: / API Gateway, seven Lambda functions, DynamoDB with Streams, / Bedrock with Guardrails and a
-> Strands agent, / Polly, Translate, Rekognition, S3, SES, / and Amplify with Amazon Location for the map. / One
-> template deploys it all, / and twelve live checks prove it works."
-
-## 2:48–2:58 · Close
-
-**Shot:** back to the kitchen: the glass of milk, steam rising. Then the website's final section with the download
-button and QR code.
-**On screen:** "Shuddh · Free on Android" and the site address.
-
-> "It's a screening test, not a lab, / and it says so on every result. / But this winter, before you hand that
-> glass to your child or your parents, / check it. / That's Shuddh."
+> "It's a screening test, not a lab, / and it says so. / But every winter, someone who loves you hands you a glass
+> of milk. / This winter, / check it first. / That's Shuddh."
 
 ---
 
