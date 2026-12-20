@@ -1,0 +1,63 @@
+# Demo video script (2:55)
+
+Record the phone with screen recording (Android: Quick Settings → Screen record) and the laptop with any screen
+recorder. Speak slowly. Each block lists what's on screen, then what you say.
+
+Before recording:
+- Run `python3 cloud/smoke.py dev` so the map shows the red demo hotspot.
+- Open these tabs: the live map, a verify page from the smoke output, the CloudWatch dashboard, the Lambda console,
+  the DynamoDB `reports` table, the Bedrock Guardrails page.
+- On the phone, join the community map in Settings with the live server address and key.
+
+---
+
+**0:00–0:20 · The problem**
+Screen: news headline of the Andhra milk deaths, then a hand pouring loose milk into a glass.
+
+> "In February, sixteen people in Andhra Pradesh died from contaminated milk. And every day, more than a third of
+> milk samples in India fail safety standards. A lab test costs five hundred rupees and takes days. So families don't
+> test. They just hope."
+
+**0:20–1:00 · The phone test**
+Screen: open Shuddh → Purity → Milk → place the glass → the measurement runs → verdict screen.
+
+> "Shuddh turns the phone into a lab. The torch shines through the milk, and the camera measures how much light comes
+> back. Water doesn't scatter light, milk does. Three independent checks vote, and the app tells you how sure it is.
+> This sample has about thirty-five percent added water. It works with no internet at all."
+
+The app reads the verdict aloud with the phone's voice (works offline).
+
+**1:00–1:20 · The AI second opinion**
+Screen: the verdict's "Cloud AI" vote line; then the Bedrock console.
+
+> "If you allow it, Amazon Bedrock Nova looks at the photo too. It's one extra vote, capped, so it can support the
+> phone's checks but never overrule them."
+
+**1:20–1:55 · From one kitchen to the whole street**
+Screen: tap "Join" on the verdict card → consent dialog → saved. Cut to the laptop: the DynamoDB item appears, then the
+live map with the red pin.
+
+> "With one tap, the result joins the community map, anonymously. Location rounded to a kilometre, vendor name
+> hashed. DynamoDB Streams re-score the area in seconds. It only turns red after three unsafe tests from different
+> sources, so one angry customer can't ruin an honest vendor. SNS alerts the food officer."
+
+**1:55–2:20 · Proof and complaint**
+Screen: "Send to food officer" → full complaint text → "Yes, send". Then scan the PDF's QR code with a second phone →
+the verify page says "Report on record".
+
+> "Send to food officer builds a report, locks it in S3 Object Lock, and emails the officer through SES. The QR code
+> proves the report was never changed. Try to upload a different file, and S3 refuses it."
+
+**2:20–2:40 · Built on AWS**
+Screen: the architecture diagram from the README, then the terminal running `python3 cloud/smoke.py dev` (all 12 PASS
+lines, including Polly, Translate and Rekognition), then the CloudWatch dashboard and the Guardrails page.
+
+> "Everything runs on AWS: API Gateway, seven Lambda functions, DynamoDB with Streams, Bedrock with Guardrails and a
+> Strands agent, Polly, Translate, Rekognition, S3 Object Lock, SES, and an Amplify map with Amazon Location. One
+> template deploys it, and twelve live checks test it."
+
+**2:40–2:55 · Honest close**
+Screen: the "Honest limits" section, then the Shuddh logo.
+
+> "It's a screening tool, not a lab, and it says so on every result. But for the first time, a family can check their
+> milk in a minute, and their result can protect their whole street. That's Shuddh."

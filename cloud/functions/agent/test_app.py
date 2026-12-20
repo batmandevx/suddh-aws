@@ -183,5 +183,9 @@ class AgentHandlerTest(unittest.TestCase):
         self.assertEqual("GUARDRAIL_UNAVAILABLE", raised.exception.code)
 
 
+class ThinkingTagTest(unittest.TestCase):
+    def test_reasoning_is_hidden(self):
+        self.assertEqual(app.safe_reply("<thinking>plan the answer</thinking>\nUse the ladle test."), "Use the ladle test.")
+
 if __name__ == "__main__":
     unittest.main()

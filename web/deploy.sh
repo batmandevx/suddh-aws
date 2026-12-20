@@ -14,10 +14,13 @@ out() { aws cloudformation describe-stacks --region "$REGION" --stack-name "$STA
 API_URL="$(out ApiUrl)"; APP_ID="$(out WebAppId)"; WEB_URL="$(out WebUrl)"
 MAP_KEY="$(aws location describe-key --region "$REGION" --key-name "$(out MapsKeyName)" --query Key --output text)"
 
+DEMO_HASH=""
+[ -s ../cloud/.demo-record-hash ] && DEMO_HASH="$(tr -d '[:space:]' < ../cloud/.demo-record-hash)"
+
 BUILD="$(mktemp -d)"
 trap 'rm -r -- "$BUILD"' EXIT
 cp index.html style.css app.js "$BUILD/"
-printf 'window.SHUDDH = %s;\n' "$(python3 -c 'import json,sys; print(json.dumps({"apiUrl": sys.argv[1], "mapKey": sys.argv[2], "region": sys.argv[3]}))' "$API_URL" "$MAP_KEY" "$REGION")" > "$BUILD/config.js"
+printf 'window.SHUDDH = %s;\n' "$(python3 -c 'import json,sys; print(json.dumps({"apiUrl": sys.argv[1], "mapKey": sys.argv[2], "region": sys.argv[3], "demoRecordHash": sys.argv[4]}))' "$API_URL" "$MAP_KEY" "$REGION" "$DEMO_HASH")" > "$BUILD/config.js"
 (cd "$BUILD" && zip -q site.zip index.html style.css app.js config.js)
 
 DEP="$(aws amplify create-deployment --region "$REGION" --app-id "$APP_ID" --branch-name main --output json)"

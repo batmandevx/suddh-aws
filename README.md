@@ -5,7 +5,7 @@
 ### Your phone is already a laboratory. Shuddh turns it on.
 
 **Is this milk watered down? Is this apple wax-polished? Is this water safe? Which crop should I sow?**<br/>
-Shuddh answers with the sensors already inside your phone, an on-device AI that never uploads a thing,<br/>
+Shuddh answers with the sensors already inside your phone and an on-device AI. When you opt in, AWS turns<br/>single tests into a live community map, tamper-proof evidence and a complaint a food officer can act on,<br/>
 and an honest "how sure we are" on every verdict.
 
 <br/>
@@ -13,8 +13,9 @@ and an honest "how sure we are" on every verdict.
 ![Android 8+](https://img.shields.io/badge/Android-8.0%2B-34A853?style=flat-square&logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-123%20files%20·%2031k%20lines-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)
-![On-device AI](https://img.shields.io/badge/AI-100%25%20on--device-8B5CF6?style=flat-square)
-![Tests](https://img.shields.io/badge/Unit%20tests-179%20passing-22C55E?style=flat-square)
+![On-device AI](https://img.shields.io/badge/AI-on--device%20first-8B5CF6?style=flat-square)
+![AWS](https://img.shields.io/badge/AWS-live%20in%20ap--south--1-FF9900?style=flat-square&logo=amazonwebservices&logoColor=white)
+![Tests](https://img.shields.io/badge/Tests-205%20Android%20·%2059%20cloud%20·%2012%20live%20AWS%20checks-22C55E?style=flat-square)
 ![Offline](https://img.shields.io/badge/Core%20features-work%20offline-EF4444?style=flat-square)
 
 
@@ -29,6 +30,69 @@ and an honest "how sure we are" on every verdict.
 <img src="docs/screenshots/crisproots.png" width="19%" alt="CrispRoots farm hub"/>
 <img src="docs/screenshots/assistant.png" width="19%" alt="Ask Shuddh AI"/>
 </div>
+
+---
+
+## ☁️ Runs on AWS
+
+The phone does the measuring. AWS does what one phone can't: it connects the tests of many households, proves a
+report wasn't changed, and puts it in front of the food safety officer, in their own language.
+
+| | Live link |
+|---|---|
+| Public safety map (Amplify + Amazon Location) | https://main.d2mgym721wgl4h.amplifyapp.com |
+| Verify a report (scan the QR in any Shuddh PDF) | [example verify page](https://ihzf102fxa.execute-api.ap-south-1.amazonaws.com/dev/verify/6e3e86871d79385c37ad4df217898720c97ce9828b4ab6791216d8c1729da7fe) |
+| Public hotspots API | https://ihzf102fxa.execute-api.ap-south-1.amazonaws.com/dev/v1/hotspots |
+
+```mermaid
+flowchart LR
+  P["📱 Shuddh app<br/>sensors + on-device AI<br/>(works offline)"] -->|opt-in, ~1 km rounded,<br/>vendor name hashed| GW["API Gateway<br/>API key + usage plan"]
+  M["📶 Phone with no signal"] -. BLE mesh .-> P
+  GW --> ING["Lambda: ingest"] --> DDB[("DynamoDB<br/>reports")]
+  DDB -->|Streams, seconds| HOT["Lambda: hotspots<br/>Poisson z-score, ≥3 unsafe, ≥2 sources"]
+  EB["EventBridge<br/>every 15 min"] --> HOT
+  HOT --> HDB[("DynamoDB<br/>hotspots")] --> MAP["Amplify web map<br/>+ Amazon Location"]
+  HOT --> SNS["SNS alert<br/>to officers"]
+  HOT -. failed batches .-> SQS["SQS DLQ"]
+  GW --> VOTE["Lambda: Bedrock Nova<br/>4th vote on the photo"]
+  GW --> AGENT["Lambda: Strands agent<br/>Bedrock Nova + Guardrails"]
+  GW --> MEDIA["Lambda: media"]
+  MEDIA --> POLLY["Polly: verdict spoken<br/>in Hindi (Kajal)"]
+  MEDIA --> TR["Translate + Comprehend:<br/>complaint in officer's language"]
+  MEDIA --> REK["Rekognition:<br/>FSSAI licence off the packet"]
+  GW --> EV["Lambda: evidence"] --> S3[("S3 Object Lock<br/>report PDF, 30 days")]
+  GW --> CMP["Lambda: complaint"] --> SES["SES email<br/>to food officer"]
+  CW["CloudWatch dashboard · X-Ray · Budgets"] -.- GW
+```
+
+| AWS service | What it does for the person holding the milk |
+|---|---|
+| **Amazon API Gateway** | One HTTPS front door; API key, throttling (20 req/s) and a daily quota |
+| **AWS Lambda** (7 functions, arm64, Python 3.13) | Ingest, hotspots, evidence, complaint, Nova vote, Strands agent, media |
+| **Amazon DynamoDB** + **Streams** | Anonymous reports (30-day TTL, point-in-time recovery); a new report re-scores its area within seconds |
+| **Amazon SQS** | Dead-letter queue, so a failed stream batch is kept instead of lost |
+| **Amazon EventBridge** | 15-minute backstop run of the outbreak detector |
+| **Amazon SNS** | Alerts the moment an area turns red |
+| **Amazon Bedrock: Nova Lite** | An optional 4th, independent vote on the Purity photo, capped so it can never outvote the phone's own checks |
+| **Amazon Bedrock Guardrails** | Blocks medical diagnoses, accusing a named vendor of a crime, prompt attacks; masks phone numbers and emails |
+| **Strands Agents** on Lambda | The online "Ask Shuddh" agent; it proposes phone actions, the phone checks and runs them |
+| **Amazon Polly** (neural, Kajal) | Reads the verdict aloud in Hindi for people who can't read the screen |
+| **Amazon Translate** + **Amazon Comprehend** | Complaint text into Telugu, Tamil, Kannada, Hindi and more; source language auto-detected |
+| **Amazon Rekognition** | Reads the 14-digit FSSAI licence number off a packet photo |
+| **Amazon S3 Object Lock** | The report PDF is stored write-once; the upload URL is bound to the file's SHA-256, so a different file is refused |
+| **Amazon SES** | Sends the complaint, with the locked-report link, to the district food safety officer, only after the user taps "Yes, send" |
+| **AWS Amplify Hosting** + **Amazon Location Service** | The public "where milk failed" map, with a domain-restricted map key |
+| **Amazon CloudWatch**, **AWS X-Ray**, **AWS Budgets** | Dashboard, tracing on every call, and a cost alarm |
+| **AWS CloudFormation** (SAM) + **IAM** | The whole stack is one template with least-privilege roles per function |
+
+**Privacy, enforced on the server too:** cloud sharing is off until the user joins. Locations are rounded to about 1 km,
+vendor names arrive only as a SHA-256 hash, and the photo goes to Bedrock only with a second, separate consent and is
+never stored. An area turns red only after at least 3 unsafe tests from 2 or more sources, well above its own usual
+rate, so one angry customer can't brand an honest vendor.
+
+**Reproduce it:** `cloud/deploy.sh dev` (plain AWS CLI, no SAM CLI needed), then `python3 cloud/smoke.py dev` runs
+12 live checks against the deployed stack (key required, 3 reports, ALERT hotspot, Object Lock upload, tampered file
+refused, verify page, Polly, Translate, Rekognition), then `web/deploy.sh dev` publishes the map.
 
 ---
 

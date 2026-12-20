@@ -17,28 +17,79 @@
 
   <aside class="rail" aria-labelledby="title">
     <header>
-      <h1 id="title"><span lang="hi">दूध कहाँ फेल हुआ</span><span class="en">Where milk failed, last 3 days</span></h1>
+      <div class="eyebrow">SHUDDH · AWS COMMUNITY SAFETY</div>
+      <h1 id="title"><span lang="hi">दूध कहाँ फेल हुआ</span><span class="en">Where food failed, last 3 days</span></h1>
       <p class="lede" id="summary">Loading reports…</p>
     </header>
 
-    <label class="filter">Show
-      <select id="product">
-        <option value="">All products</option>
-        <option value="milk">Milk</option>
-        <option value="honey">Honey</option>
-        <option value="oil">Oil</option>
-        <option value="juice">Juice</option>
-        <option value="water">Water</option>
-      </select>
-    </label>
+    <nav class="tabs" aria-label="Console views">
+      <button type="button" class="tab active" data-tab="hotspots">Hotspots</button>
+      <button type="button" class="tab" data-tab="verify">Verify PDF</button>
+      <button type="button" class="tab" data-tab="aws">AWS Stack</button>
+    </nav>
 
-    <ol id="list" class="list" aria-live="polite"></ol>
+    <section id="panel-hotspots" class="panel active">
+      <div class="kpis" id="kpis" aria-label="Summary counts">
+        <div class="kpi"><span class="kpi-num chilli" id="kpi-alerts">0</span><span class="kpi-lbl">Alerts</span></div>
+        <div class="kpi"><span class="kpi-num turmeric" id="kpi-watches">0</span><span class="kpi-lbl">Watch</span></div>
+        <div class="kpi"><span class="kpi-num" id="kpi-unsafe">0</span><span class="kpi-lbl">Unsafe tests</span></div>
+      </div>
+
+      <div class="controls">
+        <input id="search" type="search" placeholder="Search pincode or district…" aria-label="Search pincode or district">
+        <div class="filter-row">
+          <label class="filter">Product
+            <select id="product">
+              <option value="">All</option>
+              <option value="milk">Milk</option>
+              <option value="honey">Honey</option>
+              <option value="oil">Oil</option>
+              <option value="juice">Juice</option>
+              <option value="water">Water</option>
+            </select>
+          </label>
+          <label class="filter">Status
+            <select id="status">
+              <option value="">All</option>
+              <option value="ALERT">Alerts only</option>
+              <option value="WATCH">Watch only</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div id="inspector" class="inspector" hidden></div>
+
+      <ol id="list" class="list" aria-live="polite"></ol>
+    </section>
+
+    <section id="panel-verify" class="panel" hidden>
+      <p class="panel-intro">Every Shuddh complaint PDF embeds a QR code keyed by its phone hash-chain ID and is locked for 30 days in <strong>Amazon S3 Object Lock</strong>.</p>
+      <form id="verify-form" class="verify-form">
+        <label for="verify-hash">64-character Report ID (SHA-256)</label>
+        <input id="verify-hash" type="text" maxlength="64" spellcheck="false" placeholder="e.g. 4b227777d4dd1fc6…">
+        <div class="verify-actions">
+          <button type="submit" class="btn-primary">Check S3 Object Lock</button>
+          <button type="button" id="verify-demo" class="btn-ghost" hidden>Load demo report</button>
+        </div>
+      </form>
+      <div id="verify-result" class="verify-result" aria-live="polite"></div>
+    </section>
+
+    <section id="panel-aws" class="panel" hidden>
+      <p class="panel-intro">Offline-first phone sensors + opt-in AWS public-health cloud in <code>ap-south-1</code> (Mumbai):</p>
+      <ul class="aws-list">
+        <li><strong>Amazon Bedrock (Nova Lite) + Guardrails</strong> — 4th optical vote on Purity photos; blocks medical diagnoses &amp; vendor accusations.</li>
+        <li><strong>AWS Strands Agents</strong> — Online Ask Shuddh router mapped to 37 local phone tools.</li>
+        <li><strong>API Gateway + Lambda + DynamoDB</strong> — Privacy-preserving report ingestion (~1 km rounded GPS, hashed vendor IDs, BLE mesh relay).</li>
+        <li><strong>EventBridge + SNS</strong> — 15-min Poisson z-score cluster detector against 14-day local baseline (≥3 unsafe &amp; ≥2 sources).</li>
+        <li><strong>S3 Object Lock + SES</strong> — 30-day immutable PDF evidence + user-confirmed district food-officer complaints.</li>
+        <li><strong>AWS Amplify + Amazon Location Service + CloudWatch</strong> — Live map tiles, public console &amp; ops telemetry.</li>
+      </ul>
+    </section>
 
     <footer>
-      <p>Each pin is a pincode where people's phones found unsafe results with Shuddh. An area turns red only after
-        at least 3 unsafe tests from 2 or more sources, well above that area's usual rate.</p>
-      <p>These are screening results, not lab certificates. Food safety officers use them to decide where to
-        take official samples.</p>
+      <p>An area turns red only after ≥3 unsafe phone screenings from ≥2 sources (z ≥ 2σ vs 14-day baseline). Screening estimates, not lab certificates.</p>
       <p class="updated" id="updated"></p>
     </footer>
   </aside>

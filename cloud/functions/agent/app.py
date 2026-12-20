@@ -193,7 +193,8 @@ def result_text(result):
 
 
 def safe_reply(text):
-    text = text.strip()
+    # Nova sometimes wraps its reasoning in <thinking> tags; the user sees only the answer.
+    text = re.sub(r"<thinking>.*?</thinking>", "", text, flags=re.S).strip()
     if not text:
         raise ApiError(502, "AI_UNAVAILABLE", "The online agent returned no answer; use the on-device router.", True)
     if UNSAFE_REPLY.search(text):
