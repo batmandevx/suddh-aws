@@ -252,6 +252,7 @@ fun HomeScreen(app: AppState) {
             DartBanner(Modifier.enter(1)) { app.go(Screen.DART) }
             AskBarFancy(Modifier.enter(2)) { app.go(Screen.ASSISTANT) }
             NearbyAlertsCard(app, Modifier.enter(2))
+            if (isWinter(java.util.Calendar.getInstance().get(java.util.Calendar.MONTH))) WinterCard(app, Modifier.enter(2))
             MainTests(app, Modifier.enter(3))
             ToolsEntry(Modifier.enter(5)) { app.go(Screen.TOOLS) }
             WhyIndiaCard(Modifier.enter(6))
@@ -899,5 +900,46 @@ private fun WhyIndiaCard(modifier: Modifier) {
         Text(tr("≈ 1 in 6 food samples failed safety tests in 2025-26 — and only ~1 in 20 failures led to a conviction. Families need to check for themselves."),
             color = Palette.text, fontSize = 13.sp, lineHeight = 18.sp)
         Text("Source: FSSAI data in Lok Sabha reply, July 2026 (provisional).", color = Palette.muted, fontSize = 10.sp)
+    }
+}
+
+/** November to February: the months milk, ghee, mustard oil and haldi carry the most load. Month is 0-based. */
+fun isWinter(month: Int): Boolean = month >= 10 || month <= 1
+
+private data class WinterFood(val emoji: String, val food: String, val risk: String, val screen: Screen)
+
+private val winterFoods = listOf(
+    WinterFood("🥛", "Haldi doodh", "water, starch, detergent", Screen.PURITY),
+    WinterFood("🌼", "Mustard oil", "argemone, reused oil", Screen.OIL),
+    WinterFood("🧀", "Paneer, khoya", "starch filler", Screen.DART),
+    WinterFood("🍯", "Honey", "sugar syrup", Screen.PURITY),
+    WinterFood("🟡", "Haldi powder", "lead chromate, metanil yellow", Screen.DART),
+)
+
+/** Seasonal shortcut: the foods families lean on in winter, each one tap from its test. */
+@Composable
+private fun WinterCard(app: AppState, modifier: Modifier) {
+    Glass(modifier, glow = Palette.amber, padding = 16) {
+        Text(tr("Winter kitchen check"), color = Palette.text, fontFamily = Display, fontWeight = FontWeight.Black, fontSize = 17.sp)
+        Text(tr("Before you hand that glass of milk to your child or your parents, check it. Tap a food to test it."),
+            color = Palette.muted, fontSize = 12.sp, lineHeight = 16.sp)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            winterFoods.forEach { f ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Palette.amber.copy(alpha = 0.08f))
+                        .clickable { app.go(f.screen) }.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(f.emoji, fontSize = 20.sp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(tr(f.food), color = Palette.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(tr("Watch for: ") + tr(f.risk), color = Palette.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(tr("Test"), color = Palette.amber, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(" ›", color = Palette.amber, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
     }
 }

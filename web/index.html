@@ -18,6 +18,7 @@
     <nav aria-label="Sections">
       <a href="#how">How it works</a>
       <a href="#more">Tests</a>
+      <a href="#faq">FAQ</a>
       <a href="#map-section">Live map</a>
       <a href="#verify">Verify a report</a>
       <a href="#aws">Built on AWS</a>
@@ -244,13 +245,34 @@
       </div>
     </section>
 
+    <section id="faq" class="faq" aria-label="Questions">
+      <h2>Questions parents ask</h2>
+      <details><summary>Is this as good as a lab test?</summary>
+        <p>No, and it says so. Shuddh is a screening test: it tells you when something looks wrong, so you know which milk or vendor to avoid and when a lab test is worth paying for. Every verdict shows how sure it is, and it asks you to repeat a test before calling it unsafe.</p></details>
+      <details><summary>Does it need internet?</summary>
+        <p>No. Every test and the AI assistant run on the phone. Internet is only used if you choose to share a result on the community map or send a complaint, through AWS.</p></details>
+      <details><summary>What do I need besides my phone?</summary>
+        <p>For most tests, nothing: the flash, camera, microphone and motion sensors do the work. A few tests use kitchen items like iodine tincture or a white plate, and the app tells you when.</p></details>
+      <details><summary>What happens to my data?</summary>
+        <p>Nothing leaves your phone unless you turn on sharing. If you do, the report is anonymous: location rounded to about 1 km, the vendor name replaced by a code, and no photos. It is stored in Amazon DynamoDB in Mumbai (ap-south-1).</p></details>
+      <details><summary>Can a vendor fake a bad report?</summary>
+        <p>A district only turns red after at least 3 unsafe reports from more than one source, well above its usual rate. One complaint can't ruin an honest seller. Officer reports are locked in Amazon S3 so they can't be edited later.</p></details>
+      <details><summary>Is it free?</summary>
+        <p>Yes. No ads, no account, no sign-up.</p></details>
+    </section>
+
     <section class="final">
       <h2>This winter, before you hand that glass to your child, check it.</h2>
       <p class="final-sub">One minute, one phone, no lab. And if it fails, your whole street finds out.</p>
-      <a class="btn" href="https://github.com/batmandevx/suddh-aws/releases/latest/download/shuddh.apk">Download Shuddh for Android <span class="btn-sub">Free · 62 MB · Android 8+</span></a>
+      <div class="get">
+        <a class="btn" href="https://github.com/batmandevx/suddh-aws/releases/latest/download/shuddh.apk">Download Shuddh for Android <span class="btn-sub">Free · 62 MB · Android 8+</span></a>
+        <figure class="qr"><img src="img/qr.svg" alt="QR code linking to the Android app download" width="132" height="132"><figcaption>On a computer? Scan with your phone.</figcaption></figure>
+      </div>
       <p class="fine">After downloading, open the file and allow "Install unknown apps" when your phone asks.</p>
     </section>
   </main>
+
+  <a class="dock" href="https://github.com/batmandevx/suddh-aws/releases/latest/download/shuddh.apk">Download Shuddh · Free</a>
 
   <footer class="foot">
     <span>Shuddh · built for WeMakeDevs × AWS Winter Hacks 2026</span>
