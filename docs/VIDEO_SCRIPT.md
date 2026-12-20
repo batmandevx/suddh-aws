@@ -63,8 +63,9 @@ lines, including Polly, Translate and Rekognition), then the CloudWatch dashboar
 > Strands agent, Polly, Translate, Rekognition, S3 Object Lock, SES, and an Amplify map with Amazon Location. One
 > template deploys it, and twelve live checks test it."
 
-**2:40–2:55 · Honest close**
-Screen: the "Honest limits" section, then the Shuddh logo.
+**2:40–2:55 · Close**
+Screen: back to the kitchen, the glass of milk, then the Shuddh logo and the download link.
 
-> "It's a screening tool, not a lab, and it says so on every result. But for the first time, a family can check their
-> milk in a minute, and their result can protect their whole street. That's Shuddh."
+> "It's a screening tool, not a lab, and it says so on every result. But this winter, before you hand that glass of
+> milk to your child or your parents, you can check it in a minute. And if it fails, your whole street will know.
+> That's Shuddh."
