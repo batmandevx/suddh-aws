@@ -19,9 +19,9 @@ DEMO_HASH=""
 
 BUILD="$(mktemp -d)"
 trap 'rm -r -- "$BUILD"' EXIT
-cp index.html style.css app.js "$BUILD/"
+cp -R index.html style.css app.js img "$BUILD/"
 printf 'window.SHUDDH = %s;\n' "$(python3 -c 'import json,sys; print(json.dumps({"apiUrl": sys.argv[1], "mapKey": sys.argv[2], "region": sys.argv[3], "demoRecordHash": sys.argv[4]}))' "$API_URL" "$MAP_KEY" "$REGION" "$DEMO_HASH")" > "$BUILD/config.js"
-(cd "$BUILD" && zip -q site.zip index.html style.css app.js config.js)
+(cd "$BUILD" && zip -qr site.zip index.html style.css app.js config.js img)
 
 DEP="$(aws amplify create-deployment --region "$REGION" --app-id "$APP_ID" --branch-name main --output json)"
 JOB="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["jobId"])' <<<"$DEP")"

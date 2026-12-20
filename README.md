@@ -4,6 +4,8 @@
 
 ### Your phone is already a laboratory. Shuddh turns it on.
 
+**[⬇ Download the Android app (APK)](https://github.com/batmandevx/suddh-aws/releases/latest/download/shuddh.apk)** · **[Live map](https://main.d2mgym721wgl4h.amplifyapp.com)** · [All releases](https://github.com/batmandevx/suddh-aws/releases)
+
 **Is this milk watered down? Is this apple wax-polished? Is this water safe? Which crop should I sow?**<br/>
 Shuddh answers with the sensors already inside your phone and an on-device AI. When you opt in, AWS turns<br/>single tests into a live community map, tamper-proof evidence and a complaint a food officer can act on,<br/>
 and an honest "how sure we are" on every verdict.

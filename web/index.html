@@ -3,101 +3,152 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shuddh · Where milk failed</title>
-  <meta name="description" content="Live map of areas where phone screening tests found unsafe milk in the last 3 days.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%23C8102E%22/%3E%3C/svg%3E">
+  <title>Shuddh · Check your milk with your phone</title>
+  <meta name="description" content="Shuddh turns an Android phone into a milk safety test, and shows a live map of where food failed. Free, works offline, built on AWS.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%2312213B%22/%3E%3Ccircle cx=%228%22 cy=%228%22 r=%223%22 fill=%22%23fff%22/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
   <link href="style.css" rel="stylesheet">
 </head>
 <body>
-  <div id="map" role="region" aria-label="Map of unsafe milk clusters"></div>
-
-  <aside class="rail" aria-labelledby="title">
-    <header>
-      <div class="top-row">
-        <div class="eyebrow">SHUDDH · AWS COMMUNITY SAFETY</div>
-        <button type="button" id="lang-toggle" class="lang-btn" aria-label="Switch language">हिन्दी / EN</button>
-      </div>
-      <h1 id="title"><span lang="hi">दूध कहाँ फेल हुआ</span><span class="en">Where food failed, last 3 days</span></h1>
-      <p class="lede" id="summary">Loading reports…</p>
-    </header>
-
-    <nav class="tabs" aria-label="Console views">
-      <button type="button" class="tab active" data-tab="hotspots">Hotspots</button>
-      <button type="button" class="tab" data-tab="verify">Verify PDF</button>
-      <button type="button" class="tab" data-tab="aws">AWS Stack</button>
+  <header class="nav">
+    <a class="brand" href="#top"><span class="brand-dot" aria-hidden="true"></span>Shuddh</a>
+    <nav aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#map-section">Live map</a>
+      <a href="#verify">Verify a report</a>
+      <a href="#aws">Built on AWS</a>
     </nav>
+    <a class="btn btn-small" href="https://github.com/batmandevx/suddh-aws/releases/latest/download/shuddh.apk">Download app</a>
+  </header>
 
-    <section id="panel-hotspots" class="panel active">
-      <div class="kpis" id="kpis" aria-label="Summary counts">
-        <div class="kpi"><span class="kpi-num chilli" id="kpi-alerts">0</span><span class="kpi-lbl" id="lbl-alerts">Alerts</span></div>
-        <div class="kpi"><span class="kpi-num turmeric" id="kpi-watches">0</span><span class="kpi-lbl" id="lbl-watches">Watch</span></div>
-        <div class="kpi"><span class="kpi-num" id="kpi-unsafe">0</span><span class="kpi-lbl" id="lbl-unsafe">Unsafe tests</span></div>
-      </div>
-
-      <div id="breakdown" class="breakdown" aria-label="Unsafe breakdown by product"></div>
-
-      <div class="controls">
-        <input id="search" type="search" placeholder="Search pincode or district…" aria-label="Search pincode or district">
-        <div class="filter-row">
-          <label class="filter">Product
-            <select id="product">
-              <option value="">All</option>
-              <option value="milk">Milk</option>
-              <option value="honey">Honey</option>
-              <option value="oil">Oil</option>
-              <option value="juice">Juice</option>
-              <option value="water">Water</option>
-            </select>
-          </label>
-          <label class="filter">Status
-            <select id="status">
-              <option value="">All</option>
-              <option value="ALERT">Alerts only</option>
-              <option value="WATCH">Watch only</option>
-            </select>
-          </label>
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <h1><span lang="hi">दूध असली है?</span><span class="en">Is your milk real? Your phone can check it.</span></h1>
+        <p class="lead">Shuddh uses your phone's camera, torch and speaker to test milk for added water in about a minute.
+          No kit, no lab, no internet needed. If you choose to share, your result joins a live map that tells food
+          safety officers where to look.</p>
+        <div class="cta">
+          <a class="btn" href="https://github.com/batmandevx/suddh-aws/releases/latest/download/shuddh.apk">
+            Download for Android <span class="btn-sub">Free · 62 MB · Android 8+</span></a>
+          <a class="btn btn-ghost" href="#map-section">See the live map</a>
         </div>
+        <p class="fine">Screening results, not lab certificates. Every verdict says how sure it is.
+          <a href="https://github.com/batmandevx/suddh-aws">Source code on GitHub</a></p>
       </div>
-
-      <div id="inspector" class="inspector" hidden></div>
-
-      <ol id="list" class="list" aria-live="polite"></ol>
+      <div class="hero-shots" aria-hidden="true">
+        <img class="shot shot-back" src="img/purity_liquid.jpg" alt="" width="409" height="900">
+        <img class="shot shot-front" src="img/home.jpg" alt="" width="409" height="900">
+      </div>
     </section>
 
-    <section id="panel-verify" class="panel" hidden>
-      <p class="panel-intro">Every Shuddh complaint PDF embeds a QR code keyed by its phone hash-chain ID and is locked for 30 days in <strong>Amazon S3 Object Lock</strong>.</p>
-      <form id="verify-form" class="verify-form">
-        <label for="verify-hash">64-character Report ID (SHA-256)</label>
-        <input id="verify-hash" type="text" maxlength="64" spellcheck="false" placeholder="e.g. 4b227777d4dd1fc6…">
-        <div class="verify-actions">
-          <button type="submit" class="btn-primary">Check S3 Object Lock</button>
-          <button type="button" id="verify-demo" class="btn-ghost" hidden>Load demo report</button>
-        </div>
-      </form>
-      <div id="verify-result" class="verify-result" aria-live="polite"></div>
+    <section class="facts" aria-label="Why it matters">
+      <div><b>16</b><span>people died in Andhra Pradesh in 2026 after drinking contaminated milk</span></div>
+      <div><b>37%</b><span>of milk and dairy samples failed FSSAI standards in 2025-26</span></div>
+      <div><b>₹500+</b><span>for one lab test, and days to wait. Shuddh is free and takes a minute.</span></div>
     </section>
 
-    <section id="panel-aws" class="panel" hidden>
-      <p class="panel-intro">Offline-first phone sensors + opt-in AWS public-health cloud in <code>ap-south-1</code> (Mumbai):</p>
-      <ul class="aws-list">
-        <li><strong>Amazon Bedrock (Nova Lite) + Guardrails</strong> — 4th optical vote on Purity photos; blocks medical diagnoses &amp; vendor accusations.</li>
-        <li><strong>AWS Strands Agents</strong> — Online Ask Shuddh router mapped to 37 local phone tools.</li>
-        <li><strong>API Gateway + Lambda + DynamoDB</strong> — Privacy-preserving report ingestion (~1 km rounded GPS, hashed vendor IDs, BLE mesh relay).</li>
-        <li><strong>EventBridge + SNS</strong> — 15-min Poisson z-score cluster detector against 14-day local baseline (≥3 unsafe &amp; ≥2 sources).</li>
-        <li><strong>S3 Object Lock + SES</strong> — 30-day immutable PDF evidence + user-confirmed district food-officer complaints.</li>
-        <li><strong>AWS Amplify + Amazon Location Service + CloudWatch</strong> — Live map tiles, public console &amp; ops telemetry.</li>
-      </ul>
+    <section id="how" class="how">
+      <h2>From one kitchen to the whole street</h2>
+      <ol class="steps">
+        <li>
+          <h3>Test at home</h3>
+          <p>Pour milk into a glass, follow the voice guide. Three independent checks vote: the sensor reading, a
+            light-scattering model and an on-device AI. When they disagree, Shuddh says "retake" instead of guessing.</p>
+        </li>
+        <li>
+          <h3>Share, anonymously</h3>
+          <p>Only if you opt in. Location is rounded to about 1 km and the vendor's name is hashed. An area turns red
+            only after 3 unsafe tests from 2 or more sources, so one complaint can't ruin an honest seller.</p>
+        </li>
+        <li>
+          <h3>The officer acts</h3>
+          <p>Officers get an alert. You can send a complaint in their language, with a report that is locked against
+            edits. Anyone can scan its QR code to confirm it's genuine.</p>
+        </li>
+      </ol>
     </section>
 
-    <footer>
-      <p>An area turns red only after ≥3 unsafe phone screenings from ≥2 sources (z ≥ 2σ vs 14-day baseline). Screening estimates, not lab certificates.</p>
-      <p class="updated" id="updated"></p>
-    </footer>
-  </aside>
+    <section id="map-section" class="console">
+      <div class="console-head">
+        <h2><span lang="hi">दूध कहाँ फेल हुआ</span> · Where food failed, last 3 days</h2>
+        <button type="button" id="lang-toggle" class="lang-btn" aria-label="Switch labels to Hindi">हिन्दी / EN</button>
+      </div>
+      <div class="console-body">
+        <aside class="panel" aria-label="Hotspot list">
+          <p class="summary" id="summary">Loading reports…</p>
+          <div class="kpis">
+            <div class="kpi"><b id="kpi-alerts" class="c-alert">–</b><span id="lbl-alerts">Alerts</span></div>
+            <div class="kpi"><b id="kpi-watches" class="c-watch">–</b><span id="lbl-watches">Watch</span></div>
+            <div class="kpi"><b id="kpi-unsafe">–</b><span id="lbl-unsafe">Unsafe tests</span></div>
+          </div>
+          <div id="breakdown" class="chips"></div>
+          <input id="search" type="search" placeholder="Search pincode or district" aria-label="Search pincode or district">
+          <div class="filters">
+            <label>Product
+              <select id="product">
+                <option value="">All</option><option value="milk">Milk</option><option value="honey">Honey</option>
+                <option value="oil">Oil</option><option value="juice">Juice</option><option value="water">Water</option>
+              </select>
+            </label>
+            <label>Status
+              <select id="status"><option value="">All</option><option value="ALERT">Alert</option><option value="WATCH">Watch</option></select>
+            </label>
+          </div>
+          <ol id="list" class="list" aria-live="polite"></ol>
+          <div id="inspector" class="inspector" hidden></div>
+          <p class="updated" id="updated"></p>
+        </aside>
+        <div id="map" role="region" aria-label="Map of unsafe food clusters"></div>
+      </div>
+      <p class="fine">Pins are pincodes where phone screenings came back unsafe well above that area's usual rate.
+        The "Demo District" is labelled test data.</p>
+    </section>
+
+    <section id="verify" class="verify">
+      <div>
+        <h2>Is this report genuine?</h2>
+        <p>Every Shuddh report PDF has a QR code. It points to a copy stored in Amazon S3 with Object Lock, which
+          can't be edited or replaced for 30 days. Scan the QR, or paste the report ID here.</p>
+      </div>
+      <div>
+        <form id="verify-form" class="verify-form">
+          <input id="verify-hash" type="text" spellcheck="false" autocomplete="off" placeholder="64-character report ID" aria-label="Report ID">
+          <button type="submit" class="btn">Check</button>
+        </form>
+        <button type="button" id="verify-demo" class="link-btn" hidden>Try a sample report</button>
+        <div id="verify-result" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section id="aws" class="aws">
+      <h2>Built on AWS</h2>
+      <p class="aws-lead">The phone does the measuring. AWS connects many households, keeps the evidence honest and
+        reaches the officer. One CloudFormation template, 7 Lambda functions, 12 live end-to-end checks.</p>
+      <div class="aws-grid">
+        <div><h3>Collect</h3><p>API Gateway with keys and throttling · Lambda · DynamoDB with 30-day expiry</p></div>
+        <div><h3>Detect</h3><p>DynamoDB Streams re-score an area in seconds · EventBridge backstop · SQS dead-letter queue · SNS alerts</p></div>
+        <div><h3>Second opinion</h3><p>Amazon Bedrock Nova votes on the photo · Strands agent with Bedrock Guardrails</p></div>
+        <div><h3>Prove</h3><p>S3 Object Lock, uploads bound to the file's SHA-256 · public verify page</p></div>
+        <div><h3>Reach people</h3><p>Polly reads results in Hindi · Translate and Comprehend for the officer's language · Rekognition reads licence numbers · SES email</p></div>
+        <div><h3>Show and run</h3><p>Amplify hosts this site · Amazon Location map · CloudWatch, X-Ray and Budgets</p></div>
+      </div>
+    </section>
+
+    <section class="final">
+      <h2>Check tomorrow's milk.</h2>
+      <a class="btn" href="https://github.com/batmandevx/suddh-aws/releases/latest/download/shuddh.apk">Download Shuddh for Android</a>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>Shuddh · built for WeMakeDevs × AWS Winter Hacks 2026</span>
+    <a href="https://github.com/batmandevx/suddh-aws">GitHub</a>
+    <a href="https://github.com/batmandevx/suddh-aws/releases/latest">All releases</a>
+  </footer>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="config.js"></script>

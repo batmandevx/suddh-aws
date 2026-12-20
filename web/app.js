@@ -139,7 +139,8 @@ if (typeof module !== "undefined") {
           encodeURIComponent(cfg.mapKey) + "&color-scheme=Light",
         center: [80.0, 21.5],
         zoom: 4.3,
-        attributionControl: { compact: true }
+        attributionControl: { compact: true },
+        cooperativeGestures: true   // the map sits inside a scrolling page: two fingers / Ctrl to zoom
       });
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     } else {
