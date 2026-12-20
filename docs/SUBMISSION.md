@@ -6,9 +6,10 @@
 
 ## The problem
 
-In February 2026, 16 people in Rajamahendravaram, Andhra Pradesh died after drinking milk from one dairy that was
-contaminated with ethylene glycol. That was an extreme case. The everyday version is quieter: in FY 2025-26, 37.3% of
-milk and dairy samples failed FSSAI standards, and more than 40,000 food samples failed overall. A lab test costs
+Every winter, our mothers hand us a warm glass of milk, with all their love and care. But what if that glass is
+harming us, and there's no way to know? In FY 2025-26, about 1 in 6 food samples tested in India (40,023 of 223,808)
+failed FSSAI safety tests, and 37.3% of milk and dairy samples failed. In February 2026, 16 people in
+Rajamahendravaram, Andhra Pradesh died after drinking milk contaminated with ethylene glycol. A lab test costs
 ₹500–2,000 and takes days, so families don't test. They buy loose milk every morning and hope.
 
 Even when one family does find bad milk, nothing happens. Their result stays on their phone. The vendor keeps selling.

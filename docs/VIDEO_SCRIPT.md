@@ -11,12 +11,14 @@ Before recording:
 
 ---
 
-**0:00–0:20 · The problem**
-Screen: news headline of the Andhra milk deaths, then a hand pouring loose milk into a glass.
+**0:00–0:20 · The glass of milk**
+Screen: a mother handing a child a warm glass of milk on a winter evening (or your own kitchen), then the
+FSSAI "1 in 6 failed" figure, then the Andhra news headline.
 
-> "In February, sixteen people in Andhra Pradesh died from contaminated milk. And every day, more than a third of
-> milk samples in India fail safety standards. A lab test costs five hundred rupees and takes days. So families don't
-> test. They just hope."
+> "Every winter, our mothers hand us a warm glass of milk, with so much love. But what if that glass is making us
+> sick? One in six food samples tested in India fails safety standards. Sixteen people died in Andhra Pradesh this
+> year from contaminated milk. And at home, there's no way to know. A lab test costs five hundred rupees and takes
+> days."
 
 **0:20–1:00 · The phone test**
 Screen: open Shuddh → Purity → Milk → place the glass → the measurement runs → verdict screen.
