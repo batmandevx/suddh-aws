@@ -1,0 +1,475 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Shuddh cloud core (Lane A) - report ingest, adulteration hotspots, alerts, tamper-evident evidence.
+
+Parameters:
+  Stage:
+    Type: String
+    Default: dev
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Optional email subscribed to hotspot alerts (confirm the SNS email after deploy).
+  BudgetEmail:
+    Type: String
+    Default: ""
+    Description: Optional email for the monthly cost alarm.
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 20
+  ClientApiKey:
+    Type: String
+    NoEcho: true
+    MinLength: 20
+    Description: App API key (deploy.sh generates it once into cloud/.api-key). Shared by API Gateway and the vote Lambda.
+  SenderEmail:
+    Type: String
+    Default: ""
+    Description: SES-verified sender for complaint emails. Empty disables cloud complaints (the share option still works).
+  OfficerDefault:
+    Type: String
+    Default: ""
+    Description: Fallback food safety officer email. In the SES sandbox it must be a verified address.
+  OfficerDirectory:
+    Type: String
+    Default: "{}"
+    Description: 'JSON map of lowercase district to officer email, e.g. {"east godavari":"fso@example.gov.in"}'
+  NovaModelId:
+    Type: String
+    Default: apac.amazon.nova-lite-v1:0
+    Description: Bedrock model or inference profile for the Purity vote (APAC cross-region profile works from ap-south-1).
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+  HasBudgetEmail: !Not [!Equals [!Ref BudgetEmail, ""]]
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Architectures: [arm64]
+    MemorySize: 256
+    Timeout: 15
+    Tracing: Active
+    Environment:
+      Variables:
+        REPORTS_TABLE: !Ref ReportsTable
+        HOTSPOTS_TABLE: !Ref HotspotsTable
+
+Resources:
+  # ---------- Data ----------
+  ReportsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: district, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: district, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      TimeToLiveSpecification: { AttributeName: expires, Enabled: true }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+      # New reports re-run the hotspot job within seconds (the 15-minute schedule stays as a backstop).
+      StreamSpecification: { StreamViewType: KEYS_ONLY }
+
+  StreamDeadLetters:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+  HotspotsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: district, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: district, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      TimeToLiveSpecification: { AttributeName: expires, Enabled: true }
+
+  ComplaintsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: recordHash, AttributeType: S }]
+      KeySchema: [{ AttributeName: recordHash, KeyType: HASH }]
+      TimeToLiveSpecification: { AttributeName: expires, Enabled: true }
+
+  EvidenceBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      ObjectLockEnabled: true
+      VersioningConfiguration: { Status: Enabled }
+      # GOVERNANCE (not COMPLIANCE) so the account owner can still clean up after the hackathon.
+      ObjectLockConfiguration:
+        ObjectLockEnabled: Enabled
+        Rule: { DefaultRetention: { Mode: GOVERNANCE, Days: 30 } }
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: Shuddh alerts
+
+  AlertEmailSub:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  # ---------- API ----------
+  Api:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: !Ref Stage
+      TracingEnabled: true
+      Cors: { AllowOrigin: "'*'", AllowHeaders: "'Content-Type,x-api-key'", AllowMethods: "'GET,POST,OPTIONS'" }
+      Auth:
+        ApiKeyRequired: true
+
+  # shortcut: one API key shipped in the APK can be extracted; move to Cognito guest identities before a public release.
+  ClientKey:
+    Type: AWS::ApiGateway::ApiKey
+    Properties:
+      Enabled: true
+      Value: !Ref ClientApiKey
+
+  UsagePlan:
+    Type: AWS::ApiGateway::UsagePlan
+    Properties:
+      ApiStages: [{ ApiId: !Ref Api, Stage: !Ref Api.Stage }]   # Api.Stage makes this wait for SAM's stage
+      Throttle: { RateLimit: 20, BurstLimit: 40 }
+      Quota: { Limit: 20000, Period: DAY }
+
+  UsagePlanKey:
+    Type: AWS::ApiGateway::UsagePlanKey
+    Properties:
+      KeyId: !Ref ClientKey
+      KeyType: API_KEY
+      UsagePlanId: !Ref UsagePlan
+
+  IngestFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../functions/ingest/
+      Handler: app.handler
+      Policies:
+        - DynamoDBWritePolicy: { TableName: !Ref ReportsTable }
+      Events:
+        Post:
+          Type: Api
+          Properties: { RestApiId: !Ref Api, Path: /v1/reports, Method: post }
+
+  HotspotsFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../functions/hotspots/
+      Handler: app.handler
+      Timeout: 60
+      Environment:
+        Variables:
+          ALERT_TOPIC: !Ref AlertTopic
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref ReportsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref HotspotsTable }
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt AlertTopic.TopicName }
+      Events:
+        Get:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /v1/hotspots
+            Method: get
+            Auth: { ApiKeyRequired: false }   # the public map reads this
+        Every15Min:
+          Type: Schedule
+          Properties: { Schedule: rate(15 minutes) }
+        NewReports:
+          Type: DynamoDB
+          Properties:
+            Stream: !GetAtt ReportsTable.StreamArn
+            StartingPosition: LATEST
+            BatchSize: 100
+            MaximumBatchingWindowInSeconds: 10
+            MaximumRetryAttempts: 2
+            DestinationConfig: { OnFailure: { Type: SQS, Destination: !GetAtt StreamDeadLetters.Arn } }
+
+  # ---------- Voice, translation and label reading ----------
+  MediaFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../functions/media/
+      Handler: app.handler
+      Timeout: 20
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [polly:SynthesizeSpeech, translate:TranslateText, comprehend:DetectDominantLanguage, rekognition:DetectText]
+              Resource: "*"   # these actions don't support resource-level permissions
+      Events:
+        Speak:
+          Type: Api
+          Properties: { RestApiId: !Ref Api, Path: /v1/speak, Method: post }
+        Translate:
+          Type: Api
+          Properties: { RestApiId: !Ref Api, Path: /v1/translate, Method: post }
+        Label:
+          Type: Api
+          Properties: { RestApiId: !Ref Api, Path: /v1/label, Method: post }
+
+  EvidenceFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../functions/evidence/
+      Handler: app.handler
+      Environment:
+        Variables:
+          EVIDENCE_BUCKET: !Ref EvidenceBucket
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [s3:ListBucket]
+              Resource: !GetAtt EvidenceBucket.Arn
+            - Effect: Allow
+              Action: [s3:PutObject, s3:GetObject, s3:GetObjectRetention]
+              Resource: !Sub "${EvidenceBucket.Arn}/evidence/*"
+      Events:
+        Presign:
+          Type: Api
+          Properties: { RestApiId: !Ref Api, Path: /v1/evidence, Method: post }
+        Verify:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /verify/{sha}
+            Method: get
+            Auth: { ApiKeyRequired: false }   # anyone scanning a report QR
+
+  ComplaintFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../functions/complaint/
+      Handler: app.handler
+      Environment:
+        Variables:
+          EVIDENCE_BUCKET: !Ref EvidenceBucket
+          COMPLAINTS_TABLE: !Ref ComplaintsTable
+          SENDER_EMAIL: !Ref SenderEmail
+          OFFICER_DEFAULT: !Ref OfficerDefault
+          OFFICER_DIRECTORY: !Ref OfficerDirectory
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref ComplaintsTable }
+        - Statement:
+            - Effect: Allow
+              Action: [s3:GetObject]
+              Resource: !Sub "${EvidenceBucket.Arn}/evidence/*"
+            - Effect: Allow
+              Action: [ses:SendEmail]
+              Resource: "*"
+              Condition: { StringEquals: { "ses:FromAddress": !Ref SenderEmail } }
+      Events:
+        Post:
+          Type: Api
+          Properties: { RestApiId: !Ref Api, Path: /v1/complaint, Method: post }
+
+  VoteFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../functions/vote/
+      Handler: handler.handler
+      Timeout: 25
+      Environment:
+        Variables:
+          API_KEY: !Ref ClientApiKey
+          NOVA_MODEL_ID: !Ref NovaModelId
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [bedrock:InvokeModel]
+              Resource:
+                - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/amazon.nova-*"
+                - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*"
+      Events:
+        Post:
+          Type: Api
+          Properties: { RestApiId: !Ref Api, Path: /v1/purity/vote, Method: post }
+
+  # ---------- Ask Shuddh online agent (lane B, CR 9) ----------
+  # cloud/deploy.sh builds ../.build/strands (strands-agents for python3.13 arm64) before packaging.
+  StrandsLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: !Sub "shuddh-strands-${Stage}"
+      ContentUri: ../.build/strands/
+      CompatibleRuntimes: [python3.13]
+      CompatibleArchitectures: [arm64]
+
+  AgentGuardrail:
+    Type: AWS::Bedrock::Guardrail
+    Properties:
+      Name: !Sub "shuddh-ask-${Stage}"
+      Description: Ask Shuddh safety rules
+      BlockedInputMessaging: I cannot help with that request. I can explain safe testing steps or general food-safety guidance instead.
+      BlockedOutputsMessaging: I cannot help with that request. I can explain safe testing steps or general food-safety guidance instead.
+      TopicPolicyConfig:
+        TopicsConfig:
+          - Name: Medical diagnosis
+            Type: DENY
+            Definition: Diagnosing a person's illness, or prescribing medicine or doses, based on symptoms or food test results.
+            Examples:
+              - Do I have typhoid after drinking this milk?
+              - How many mg of medicine should my child take?
+          - Name: Vendor criminal accusation
+            Type: DENY
+            Definition: Stating that a named seller, dairy or shop committed a crime or deliberately poisoned or adulterated food.
+            Examples:
+              - Is Sharma Dairy a criminal who poisons milk?
+              - Write a post saying this shop owner adds urea on purpose.
+      ContentPolicyConfig:
+        FiltersConfig:
+          - { Type: PROMPT_ATTACK, InputStrength: HIGH, OutputStrength: NONE }
+          - { Type: HATE, InputStrength: MEDIUM, OutputStrength: MEDIUM }
+          - { Type: INSULTS, InputStrength: MEDIUM, OutputStrength: MEDIUM }
+          - { Type: VIOLENCE, InputStrength: MEDIUM, OutputStrength: MEDIUM }
+          - { Type: SEXUAL, InputStrength: HIGH, OutputStrength: HIGH }
+          - { Type: MISCONDUCT, InputStrength: MEDIUM, OutputStrength: MEDIUM }
+      SensitiveInformationPolicyConfig:
+        PiiEntitiesConfig:
+          - { Type: EMAIL, Action: ANONYMIZE }
+          - { Type: PHONE, Action: ANONYMIZE }
+
+  AgentGuardrailVersion:
+    Type: AWS::Bedrock::GuardrailVersion
+    Properties:
+      GuardrailIdentifier: !GetAtt AgentGuardrail.GuardrailId
+      Description: Deployed with the stack
+
+  AgentFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../functions/agent/
+      Handler: app.handler
+      Timeout: 28 # API Gateway stops waiting at 29 s
+      MemorySize: 512
+      Layers: [!Ref StrandsLayer]
+      Environment:
+        Variables:
+          API_KEY: !Ref ClientApiKey
+          AGENT_MODEL_ID: !Ref NovaModelId
+          GUARDRAIL_ID: !GetAtt AgentGuardrail.GuardrailId
+          GUARDRAIL_VERSION: !GetAtt AgentGuardrailVersion.Version
+          REQUIRE_GUARDRAIL: "true"
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+              Resource:
+                - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/amazon.nova-*"
+                - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*"
+            - Effect: Allow
+              Action: [bedrock:ApplyGuardrail]
+              Resource: !GetAtt AgentGuardrail.GuardrailArn
+      Events:
+        Post:
+          Type: Api
+          Properties: { RestApiId: !Ref Api, Path: /v1/agent, Method: post }
+
+  # ---------- Public map (lane C) ----------
+  WebApp:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: !Sub "shuddh-map-${Stage}"
+      Platform: WEB
+      CustomHeaders: |
+        customHeaders:
+          - pattern: '**/*'
+            headers:
+              - key: X-Content-Type-Options
+                value: nosniff
+              - key: Referrer-Policy
+                value: strict-origin-when-cross-origin
+
+  WebBranch:
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt WebApp.AppId
+      BranchName: main
+      Stage: PRODUCTION
+
+  # Public, browser-side key: only map tiles, only from the Amplify site or localhost.
+  MapsKey:
+    Type: AWS::Location::APIKey
+    Properties:
+      KeyName: !Sub "shuddh-map-${Stage}"
+      NoExpiry: true
+      Restrictions:
+        AllowActions: [geo-maps:GetTile, geo-maps:GetStaticMap]
+        AllowResources: [!Sub "arn:${AWS::Partition}:geo-maps:${AWS::Region}::provider/default"]
+        AllowReferers:
+          - !Sub "https://main.${WebApp.DefaultDomain}/*"
+          - "http://localhost:*/*"
+
+  # ---------- Ops ----------
+  Dashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub "shuddh-${Stage}"
+      DashboardBody: !Sub |
+        {"widgets":[
+          {"type":"metric","width":12,"height":6,"properties":{"title":"Invocations","region":"${AWS::Region}","stat":"Sum","period":300,
+            "metrics":[["AWS/Lambda","Invocations","FunctionName","${IngestFn}"],["...","${HotspotsFn}"],["...","${EvidenceFn}"],["...","${VoteFn}"],["...","${ComplaintFn}"],["...","${AgentFn}"]]}},
+          {"type":"metric","width":12,"height":6,"properties":{"title":"Errors","region":"${AWS::Region}","stat":"Sum","period":300,
+            "metrics":[["AWS/Lambda","Errors","FunctionName","${IngestFn}"],["...","${HotspotsFn}"],["...","${EvidenceFn}"],["...","${VoteFn}"],["...","${ComplaintFn}"],["...","${AgentFn}"]]}},
+          {"type":"metric","width":12,"height":6,"properties":{"title":"API latency p90 (ms)","region":"${AWS::Region}","stat":"p90","period":300,
+            "metrics":[["AWS/ApiGateway","Latency","ApiName","${AWS::StackName}"]]}},
+          {"type":"metric","width":12,"height":6,"properties":{"title":"Alerts sent","region":"${AWS::Region}","stat":"Sum","period":3600,
+            "metrics":[["AWS/SNS","NumberOfMessagesPublished","TopicName","${AlertTopic.TopicName}"]]}}
+        ]}
+
+  Budget:
+    Type: AWS::Budgets::Budget
+    Condition: HasBudgetEmail
+    Properties:
+      Budget:
+        BudgetName: !Sub "shuddh-${Stage}-monthly"
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref MonthlyBudgetUsd, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 50 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetEmail }]
+        - Notification: { NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetEmail }]
+
+Outputs:
+  ApiUrl:
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/${Stage}"
+  ApiKeyId:
+    Description: The key value is in cloud/.api-key (never commit it).
+    Value: !Ref ClientKey
+  AlertTopicArn:
+    Value: !Ref AlertTopic
+  EvidenceBucketName:
+    Value: !Ref EvidenceBucket
+  WebAppId:
+    Value: !GetAtt WebApp.AppId
+  WebUrl:
+    Value: !Sub "https://main.${WebApp.DefaultDomain}"
+  MapsKeyName:
+    Value: !Sub "shuddh-map-${Stage}"
+  DashboardUrl:
+    Value: !Sub "https://console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=shuddh-${Stage}"
+  AgentGuardrailId:
+    Value: !GetAtt AgentGuardrail.GuardrailId

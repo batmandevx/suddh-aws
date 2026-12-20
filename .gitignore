@@ -1,0 +1,28 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+.kilo/
+.kilocode/
+.vscode/
+*.apk
+*.aab
+*.keystore
+*.jks
+# Personal planning notes — not part of the app
+idea
+
+# ML models — fetched by scripts/fetch_models.sh
+app/src/main/assets/*.tflite
+app/src/main/assets/*.task
+
+# AWS build output
+cloud/infra/packaged.yaml
+.aws-sam/
+__pycache__/
+cloud/.api-key
+cloud/.smoke-job.json
+cloud/.build/
