@@ -64,6 +64,8 @@ fun CloudShareCard(app: AppState, o: Outcome, ensureSaved: () -> ScanRecord) {
     var askConsent by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     var complaint by remember { mutableStateOf<Pair<ScanRecord, String>?>(null) }   // record + text to confirm
+    var translating by remember { mutableStateOf(false) }
+    var speaking by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val configured = cfg.url.startsWith("https://") && cfg.key.isNotBlank()
     if (!configured) return   // cloud not set up on this phone: the card stays hidden, everything else works offline
@@ -90,6 +92,15 @@ fun CloudShareCard(app: AppState, o: Outcome, ensureSaved: () -> ScanRecord) {
         } else {
             Note(status ?: "You've joined. Saving this result shares it anonymously.")
             if (status == null) Btn("Save and share", Modifier.fillMaxWidth()) { share() }
+            Btn(if (speaking) "Speaking…" else "🔊 Listen in Hindi (AWS Polly)", Modifier.fillMaxWidth(), enabled = !speaking, primary = false) {
+                speaking = true
+                scope.launch {
+                    val summary = "${o.analyte.hi}: ${o.headline}. ${o.valueText()}."
+                    val played = Cloud.speakPolly(ctx, app.prefs, summary, if (app.lang == com.shuddh.lab.core.Lang.EN) "en" else "hi")
+                    if (!played) app.voice.speak(summary, app.lang)
+                    speaking = false
+                }
+            }
         }
         if (o.level == Level.UNSAFE || o.level == Level.CAUTION) {
             Btn(if (busy) "Preparing…" else "Send to food officer", Modifier.fillMaxWidth(), enabled = !busy && cfg.optIn, primary = false) {
@@ -123,6 +134,20 @@ fun CloudShareCard(app: AppState, o: Outcome, ensureSaved: () -> ScanRecord) {
             text = {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("It goes by email to the food safety officer for your district, with a link to the locked original report. Your vendor's name is included because you are making a complaint.", fontSize = 13.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("en" to "EN", "hi" to "हिन्दी", "te" to "తెలుగు", "ta" to "தமிழ்", "kn" to "ಕನ್ನಡ", "mr" to "मराठी").forEach { (code, label) ->
+                            TextButton(enabled = !translating, onClick = {
+                                translating = true
+                                scope.launch {
+                                    val tr = Cloud.translateText(app.prefs, text, code)
+                                    if (tr != null) complaint = rec to tr.text
+                                    else ctx.toastLong("Translation unavailable right now.")
+                                    translating = false
+                                }
+                            }) { Text(label, fontSize = 11.sp) }
+                        }
+                    }
+                    if (translating) Text("Translating via Amazon Translate…", fontSize = 11.sp, color = Palette.muted)
                     Text(text, fontSize = 12.sp, lineHeight = 16.sp)
                 }
             },

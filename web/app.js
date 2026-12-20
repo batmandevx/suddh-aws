@@ -59,6 +59,17 @@ function zBadge(z) {
   return (n >= 0 ? "+" : "") + n.toFixed(1) + "\u03c3 vs 14d baseline";
 }
 
+function productBreakdown(rows) {
+  var counts = {};
+  rows.forEach(function (h) {
+    var p = h.product || "other";
+    counts[p] = (counts[p] || 0) + (Number(h.unsafe) || 0);
+  });
+  return Object.keys(counts)
+    .map(function (k) { return { product: k, unsafe: counts[k] }; })
+    .sort(function (a, b) { return b.unsafe - a.unsafe; });
+}
+
 function since(ts) {
   return new Date(ts).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 }
@@ -73,7 +84,8 @@ if (typeof module !== "undefined") {
     kpis: kpis,
     filterRows: filterRows,
     validHash: validHash,
-    zBadge: zBadge
+    zBadge: zBadge,
+    productBreakdown: productBreakdown
   };
 } else {
   (function () {
@@ -83,10 +95,26 @@ if (typeof module !== "undefined") {
     var statusEl = document.getElementById("status");
     var searchEl = document.getElementById("search");
     var inspectorEl = document.getElementById("inspector");
+    var breakdownEl = document.getElementById("breakdown");
+    var langBtn = document.getElementById("lang-toggle");
     var rows = [];
     var markers = [];
     var selected = null;
     var map = null;
+    var hiMode = false;
+
+    if (langBtn) {
+      langBtn.addEventListener("click", function () {
+        hiMode = !hiMode;
+        var aLbl = document.getElementById("lbl-alerts");
+        var wLbl = document.getElementById("lbl-watches");
+        var uLbl = document.getElementById("lbl-unsafe");
+        if (aLbl) aLbl.textContent = hiMode ? "अलर्ट" : "Alerts";
+        if (wLbl) wLbl.textContent = hiMode ? "निगरानी" : "Watch";
+        if (uLbl) uLbl.textContent = hiMode ? "असुरक्षित जाँच" : "Unsafe tests";
+        langBtn.textContent = hiMode ? "English" : "हिन्दी / EN";
+      });
+    }
 
     // Tab switching
     var tabs = document.querySelectorAll(".tab");
@@ -166,20 +194,26 @@ if (typeof module !== "undefined") {
       inspectorEl.appendChild(meta);
 
       var rule = el("div", "inspector-meta",
-        h.status === "ALERT"
-          ? "Officer guidance: Quorum met (\u22653 unsafe reports, \u22652 sources, z \u2265 2\u03c3). Draw official FSSA 2006 sample in this pincode."
-          : "Officer guidance: Below alert quorum; monitor incoming phone screenings.");
+        h.inspectedAt
+          ? "Officer status: Sample drawn on " + since(h.inspectedAt) + " — " + (h.inspectedNote || "Inspected")
+          : (h.status === "ALERT"
+            ? "Officer guidance: Quorum met (\u22653 unsafe reports, \u22652 sources, z \u2265 2\u03c3). Draw official FSSA 2006 sample in this pincode."
+            : "Officer guidance: Below alert quorum; monitor incoming phone screenings."));
       inspectorEl.appendChild(rule);
 
+      var links = el("div", "inspector-links");
       if (h.lat !== undefined && h.lon !== undefined) {
-        var links = el("div", "inspector-links");
         var gmap = el("a", null, "Area coords (" + h.lat.toFixed(2) + ", " + h.lon.toFixed(2) + ") \u2197");
         gmap.href = "https://www.openstreetmap.org/?mlat=" + encodeURIComponent(h.lat) + "&mlon=" + encodeURIComponent(h.lon) + "#map=14/" + encodeURIComponent(h.lat) + "/" + encodeURIComponent(h.lon);
         gmap.target = "_blank";
         gmap.rel = "noopener noreferrer";
         links.appendChild(gmap);
-        inspectorEl.appendChild(links);
       }
+      var printBtn = el("button", "inspector-close", "Print Officer Brief");
+      printBtn.type = "button";
+      printBtn.addEventListener("click", function () { window.print(); });
+      links.appendChild(printBtn);
+      inspectorEl.appendChild(links);
     }
 
     function focus(h) {
@@ -204,6 +238,13 @@ if (typeof module !== "undefined") {
       if (wEl) wEl.textContent = String(counts.watches);
       if (uEl) uEl.textContent = String(counts.unsafe);
 
+      if (breakdownEl) {
+        breakdownEl.textContent = "";
+        productBreakdown(shown).forEach(function (item) {
+          breakdownEl.appendChild(el("span", "chip", titleCase(item.product) + ": " + item.unsafe + " unsafe"));
+        });
+      }
+
       listEl.textContent = "";
       if (!shown.length) {
         listEl.appendChild(el("li", "empty", "No matching clusters. An area appears here once phone screenings rise above baseline."));
@@ -216,6 +257,7 @@ if (typeof module !== "undefined") {
         b.appendChild(place);
         b.appendChild(el("span", "status " + h.status, h.status === "ALERT" ? "Alert" : "Watch"));
         var detail = el("span", "detail", describe(h) + " \u00b7 " + zBadge(h.z) + " \u00b7 since " + since(h.since));
+        if (h.inspectedAt) detail.appendChild(el("span", "tag inspected", "Inspected"));
         if (isTestData(h)) detail.appendChild(el("span", "tag", "Test data"));
         b.appendChild(detail);
         b.addEventListener("click", function () { focus(h); });

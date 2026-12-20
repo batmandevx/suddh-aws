@@ -204,9 +204,105 @@ def request_vote(image, features, product, runtime):
     return validate_model_vote(text)
 
 
+LEAF_SYSTEM_PROMPT = """You are an Indian agricultural extension second-opinion assistant checking a crop leaf photo.
+You receive the on-device Leaf Doctor's top-3 guesses and measured % leaf damage (yellow + brown area).
+Inspect the leaf photo independently. Return one JSON object only, with no markdown or extra keys:
+{"disease":"short crop + disease name or Healthy",
+ "confidence":0.0,
+ "agreeWithPhone":true,
+ "urgency":"LOW|MODERATE|HIGH",
+ "advice":"concise practical organic + safe next step in <= 45 words, advising KVK confirmation before chemical spray"}
+confidence is 0 to 1. If the photo is blurry or not a leaf, set disease to "Unclear photo", confidence 0.0, urgency "LOW"."""
+
+
+def _check_api_key_and_image(event):
+    expected_key = os.environ.get("API_KEY")
+    if not expected_key:
+        raise RequestError(500, "SERVER_MISCONFIGURED", "The vote service is not configured.")
+    headers = {str(key).lower(): str(value) for key, value in (event.get("headers") or {}).items()}
+    if not hmac.compare_digest(headers.get("x-api-key", ""), expected_key):
+        raise RequestError(401, "UNAUTHORIZED", "A valid API key is required.")
+    body = parse_body(event)
+    image_b64 = body.get("imageB64")
+    if not isinstance(image_b64, str) or not image_b64:
+        raise RequestError(400, "INVALID_IMAGE", "imageB64 must contain a JPEG image.")
+    if len(image_b64) > MAX_IMAGE_B64_CHARS:
+        raise RequestError(413, "IMAGE_TOO_LARGE", "The JPEG must be no larger than 300 KB.")
+    try:
+        image = base64.b64decode(image_b64, validate=True)
+    except (ValueError, binascii.Error):
+        raise RequestError(400, "INVALID_IMAGE", "imageB64 is not valid base64.") from None
+    if len(image) > MAX_IMAGE_BYTES:
+        raise RequestError(413, "IMAGE_TOO_LARGE", "The JPEG must be no larger than 300 KB.")
+    if len(image) < 4 or not image.startswith(b"\xff\xd8\xff"):
+        raise RequestError(400, "INVALID_IMAGE", "imageB64 must contain a JPEG image.")
+    return body, image
+
+
+def validate_leaf_request(event):
+    body, image = _check_api_key_and_image(event)
+    guesses = body.get("topGuesses") or []
+    if not isinstance(guesses, list) or len(guesses) > 5:
+        raise RequestError(400, "INVALID_FEATURES", "topGuesses must be a list of up to 5 strings.")
+    clean_guesses = [str(g).strip()[:120] for g in guesses if isinstance(g, str) and g.strip()]
+    damage_pct = int(number(body.get("damagePct", 0), "damagePct", 0.0, 100.0))
+    return image, clean_guesses, damage_pct
+
+
+def validate_leaf_opinion(text):
+    value = extract_json(text)
+    disease = value.get("disease")
+    if not isinstance(disease, str) or not disease.strip():
+        raise ValueError("The model returned no disease name.")
+    confidence = number(value.get("confidence", 0.0), "confidence", 0.0, 1.0)
+    agree = bool(value.get("agreeWithPhone", True))
+    urgency = str(value.get("urgency", "MODERATE")).upper()
+    if urgency not in {"LOW", "MODERATE", "HIGH"}:
+        urgency = "MODERATE"
+    advice = str(value.get("advice") or "").strip()[:400]
+    return {
+        "disease": disease.strip()[:120],
+        "confidence": round(confidence, 3),
+        "agreeWithPhone": agree,
+        "urgency": urgency,
+        "advice": advice,
+    }
+
+
+def request_leaf_opinion(image, top_guesses, damage_pct, runtime):
+    model_id = os.environ.get("NOVA_MODEL_ID")
+    if not model_id:
+        raise RequestError(500, "SERVER_MISCONFIGURED", "The Nova model is not configured.")
+    prompt = (
+        f"On-device Leaf Doctor top guesses: {', '.join(top_guesses) or 'none'}.\n"
+        f"Measured leaf colour damage (yellow + brown): {damage_pct}%.\n"
+        "Inspect the leaf photo independently and return the JSON object."
+    )
+    reply = runtime.converse(
+        modelId=model_id,
+        system=[{"text": LEAF_SYSTEM_PROMPT}],
+        messages=[{
+            "role": "user",
+            "content": [
+                {"image": {"format": "jpeg", "source": {"bytes": image}}},
+                {"text": prompt},
+            ],
+        }],
+        inferenceConfig={"maxTokens": 260, "temperature": 0.1},
+    )
+    content = reply["output"]["message"]["content"]
+    text = "".join(part.get("text", "") for part in content if isinstance(part, dict))
+    return validate_leaf_opinion(text)
+
+
 def handler(event, _context=None, runtime=None):
     request_id = getattr(_context, "aws_request_id", "local")
+    path = event.get("resource") or event.get("path", "")
     try:
+        if path.endswith("/leaf/opinion"):
+            image, guesses, damage_pct = validate_leaf_request(event)
+            opinion = request_leaf_opinion(image, guesses, damage_pct, runtime or runtime_client())
+            return response(200, opinion)
         image, features, product = validate_request(event)
         vote = request_vote(image, features, product, runtime or runtime_client())
         return response(200, vote)

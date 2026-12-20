@@ -87,10 +87,12 @@ fun LeafDoctorTab(app: AppState) {
     var health by remember { mutableStateOf<LeafDoctor.Health?>(null) }
     var busy by remember { mutableStateOf(false) }
     var noLeaf by remember { mutableStateOf(false) }
+    var cloudLeaf by remember { mutableStateOf<com.shuddh.lab.core.Cloud.LeafOpinion?>(null) }
+    var cloudLeafBusy by remember { mutableStateOf(false) }
     val box = remember { android.graphics.RectF(0.15f, 0.1f, 0.85f, 0.9f) }
 
     fun analyse(b: Bitmap) = scope.launch {
-        busy = true; shot = b; guesses = emptyList(); health = null
+        busy = true; shot = b; guesses = emptyList(); health = null; cloudLeaf = null
         val r = withContext(Dispatchers.Default) { runCatching { LeafDoctor.classify(app.ctx, b) }.getOrDefault(emptyList()) to LeafDoctor.health(b) }
         delay(900) // let the scan animation play once
         // No leaf in view (dark, sky or a wall): don't show a confident-looking guess.
@@ -155,6 +157,30 @@ fun LeafDoctorTab(app: AppState) {
             org.forEach { Text("🌿 $it", color = Palette.text, fontSize = 13.sp, lineHeight = 18.sp) }
             chem.forEach { Text("🧴 $it", color = Palette.text, fontSize = 13.sp, lineHeight = 18.sp) }
             Note("Tested on 60 reference leaf photos: right first guess 85%, within top three 98%. Field photos are harder — confirm with your KVK before spraying.")
+            if (com.shuddh.lab.core.Cloud.aiReady(com.shuddh.lab.core.Cloud.config(app.prefs)) && shot != null) {
+                Btn(
+                    if (cloudLeafBusy) "Asking Amazon Bedrock Nova…" else "☁️ Get AWS Nova 2nd opinion",
+                    Modifier.fillMaxWidth(),
+                    enabled = !cloudLeafBusy,
+                    primary = top.p < 0.75f,
+                ) {
+                    cloudLeafBusy = true
+                    scope.launch {
+                        val topNames = guesses.take(3).map { "${it.label.crop}: ${it.label.problem} (${(it.p * 100).toInt()}%)" }
+                        val dmg = ((health?.damaged ?: 0.0) * 100).toInt()
+                        cloudLeaf = com.shuddh.lab.core.Cloud.leafOpinion(app.prefs, shot!!, topNames, dmg)
+                        cloudLeafBusy = false
+                    }
+                }
+            }
+        }
+        cloudLeaf?.let { lo ->
+            Glass(glow = Palette.blue, padding = 14) {
+                Text("AWS · BEDROCK NOVA AGRONOMIST", color = Palette.blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("${lo.disease} (${(lo.confidence * 100).toInt()}% · ${lo.urgency})", color = Palette.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(if (lo.agreeWithPhone) "Agrees with on-phone Leaf Doctor." else "Suggests checking an alternative diagnosis — confirm with KVK.", color = Palette.muted, fontSize = 12.sp)
+                if (lo.advice.isNotBlank()) Text(lo.advice, color = Palette.text, fontSize = 13.sp, lineHeight = 18.sp)
+            }
         }
     }
 }

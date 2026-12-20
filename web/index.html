@@ -17,7 +17,10 @@
 
   <aside class="rail" aria-labelledby="title">
     <header>
-      <div class="eyebrow">SHUDDH · AWS COMMUNITY SAFETY</div>
+      <div class="top-row">
+        <div class="eyebrow">SHUDDH · AWS COMMUNITY SAFETY</div>
+        <button type="button" id="lang-toggle" class="lang-btn" aria-label="Switch language">हिन्दी / EN</button>
+      </div>
       <h1 id="title"><span lang="hi">दूध कहाँ फेल हुआ</span><span class="en">Where food failed, last 3 days</span></h1>
       <p class="lede" id="summary">Loading reports…</p>
     </header>
@@ -30,10 +33,12 @@
 
     <section id="panel-hotspots" class="panel active">
       <div class="kpis" id="kpis" aria-label="Summary counts">
-        <div class="kpi"><span class="kpi-num chilli" id="kpi-alerts">0</span><span class="kpi-lbl">Alerts</span></div>
-        <div class="kpi"><span class="kpi-num turmeric" id="kpi-watches">0</span><span class="kpi-lbl">Watch</span></div>
-        <div class="kpi"><span class="kpi-num" id="kpi-unsafe">0</span><span class="kpi-lbl">Unsafe tests</span></div>
+        <div class="kpi"><span class="kpi-num chilli" id="kpi-alerts">0</span><span class="kpi-lbl" id="lbl-alerts">Alerts</span></div>
+        <div class="kpi"><span class="kpi-num turmeric" id="kpi-watches">0</span><span class="kpi-lbl" id="lbl-watches">Watch</span></div>
+        <div class="kpi"><span class="kpi-num" id="kpi-unsafe">0</span><span class="kpi-lbl" id="lbl-unsafe">Unsafe tests</span></div>
       </div>
+
+      <div id="breakdown" class="breakdown" aria-label="Unsafe breakdown by product"></div>
 
       <div class="controls">
         <input id="search" type="search" placeholder="Search pincode or district…" aria-label="Search pincode or district">

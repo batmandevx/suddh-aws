@@ -104,6 +104,16 @@ class HotspotsTest(unittest.TestCase):
         h = hotspots.assess([stored(vendor=c * 64) for c in "abc"], NOW)[0]
         self.assertIn("not lab results", hotspots.alert_text(h))
 
+    def test_validate_inspect_and_public_view_inspected(self):
+        req, err = hotspots.validate_inspect({"district": "East Godavari", "pincode": "533101", "product": "milk", "note": "Sample drawn"})
+        self.assertIsNone(err)
+        self.assertEqual(req["district"], "east godavari")
+        self.assertIsNotNone(hotspots.validate_inspect({"district": "", "pincode": "533101", "product": "milk"})[1])
+        rows = hotspots.public_view([{"district": "d", "pincode": "533101", "product": "milk", "unsafe": 3, "total": 3, "z": "4.2",
+                                      "status": "ALERT", "since": 1, "inspectedAt": 1765950000000, "inspectedNote": "Sample drawn"}])
+        self.assertEqual(rows[0]["inspectedAt"], 1765950000000)
+        self.assertEqual(rows[0]["inspectedNote"], "Sample drawn")
+
 
 class EvidenceTest(unittest.TestCase):
     def test_found_page_escapes_and_links(self):

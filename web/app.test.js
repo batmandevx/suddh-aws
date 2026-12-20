@@ -24,5 +24,6 @@ assert.strictEqual(app.filterRows(sample, { query: "5331" })[0].pincode, "533101
 assert.ok(app.validHash("a".repeat(64)));
 assert.ok(!app.validHash("not-a-hash"));
 assert.ok(app.zBadge(3.84).includes("+3.8"));
+assert.deepStrictEqual(app.productBreakdown(sample), [{ product: "milk", unsafe: 4 }, { product: "honey", unsafe: 2 }]);
 
 console.log("web: all tests passed");

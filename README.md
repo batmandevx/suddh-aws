@@ -73,7 +73,7 @@ flowchart LR
 | **Amazon SQS** | Dead-letter queue, so a failed stream batch is kept instead of lost |
 | **Amazon EventBridge** | 15-minute backstop run of the outbreak detector |
 | **Amazon SNS** | Alerts the moment an area turns red |
-| **Amazon Bedrock: Nova Lite** | An optional 4th, independent vote on the Purity photo, capped so it can never outvote the phone's own checks |
+| **Amazon Bedrock: Nova Lite** | Optional 4th vote on Purity milk photos (capped) + opt-in **CrispRoots Leaf Doctor 2nd opinion** (`POST /v1/leaf/opinion`) |
 | **Amazon Bedrock Guardrails** | Blocks medical diagnoses, accusing a named vendor of a crime, prompt attacks; masks phone numbers and emails |
 | **Strands Agents** on Lambda | The online "Ask Shuddh" agent; it proposes phone actions, the phone checks and runs them |
 | **Amazon Polly** (neural, Kajal) | Reads the verdict aloud in Hindi for people who can't read the screen |
@@ -100,9 +100,9 @@ refused, verify page, Polly, Translate, Rekognition), then `web/deploy.sh dev` p
 
 <div align="center">
 
-| ⏱ **~25 s** | 💸 **₹0** | 📡 **0** | 🧠 **3 voters** | 🌾 **80** | ✅ **179** |
+| ⏱ **~25 s** | 💸 **₹0** | 🔒 **Opt-in** | 🧠 **Up to 4 voters** | 🌾 **80** | ✅ **265+** |
 |:---:|:---:|:---:|:---:|:---:|:---:|
-| per milk test<br/>(vs days at a lab) | per test<br/>(vs ₹500–2,000) | bytes of your scans<br/>uploaded | sensors · physics · AI<br/>vote on each verdict | crop diseases &<br/>pests on-device | unit tests,<br/>0 failures |
+| per milk test<br/>(vs days at a lab) | per test<br/>(vs ₹500–2,000) | 0 bytes uploaded<br/>until you opt in | sensors · physics · local AI<br/>+ **Amazon Bedrock Nova** | crop diseases &<br/>pests on-device | Android, cloud &<br/>live AWS checks |
 
 </div>
 
@@ -590,8 +590,9 @@ adb shell am start -n com.shuddh.lab/.MainActivity --ez light false          # d
 - **CrispRoots** (plant-disease model and the farm vision this work builds on)
 - **Weather & air:** [Open-Meteo](https://open-meteo.com) (CC BY 4.0) · **Places:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), via Nominatim · **Soil:** [ISRIC SoilGrids](https://www.isric.org/explore/soilgrids) (CC BY 4.0) · **Mandi prices:** AGMARKNET via [data.gov.in](https://data.gov.in) (GODL-India)
 - **Plant images for validation:** PlantVillage dataset · **3D assets (in progress):** [Poly Haven](https://polyhaven.com) (CC0)
-- **AI:** Qwen2.5 (Apache 2.0), Phi-4-mini (MIT), MiniCPM5 (OpenBMB licence), Google MediaPipe & ML Kit, TensorFlow Lite
+- **AI:** Amazon Bedrock (Nova Lite & Bedrock Guardrails), AWS Strands Agents, Amazon Polly, Amazon Translate, Amazon Comprehend, Amazon Rekognition; on-device Qwen2.5 (Apache 2.0), Phi-4-mini (MIT), MiniCPM5 (OpenBMB licence), Google MediaPipe & ML Kit, TensorFlow Lite
 - **Problem statistics:** FSSAI / Government of India replies to Parliament, as reported by the linked sources
+- **AI coding tools used (WeMakeDevs × AWS Winter Hacks disclosure):** Built with assistance from **Claude**, **Kimi**, **Antigravity**, and **Carbon** (see [`COLLAB.md`](COLLAB.md) and [`docs/WINTER_HACKS_SUBMISSION.md`](docs/WINTER_HACKS_SUBMISSION.md)).
 
 <details>
 <summary><b>📖 Changelog</b></summary>

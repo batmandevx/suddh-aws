@@ -3,7 +3,7 @@ import copy
 import json
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import handler
 
@@ -180,6 +180,48 @@ class VoteHandlerTest(unittest.TestCase):
         event["body"] = base64.b64encode(event["body"].encode("utf-8")).decode("ascii")
         event["isBase64Encoded"] = True
         self.assertEqual(200, self.invoke(event)["statusCode"])
+
+    def test_leaf_opinion_route_returns_validated_agronomist_json(self):
+        event = {
+            "resource": "/v1/leaf/opinion",
+            "headers": {"x-api-key": "test-key"},
+            "body": json.dumps({
+                "imageB64": base64.b64encode(b"\xff\xd8\xff\xe0\x00\x10JFIF").decode("ascii"),
+                "topGuesses": ["Tomato: Early blight (62%)"],
+                "damagePct": 28,
+            }),
+        }
+        runtime = MagicMock()
+        runtime.converse.return_value = {
+            "output": {"message": {"content": [{"text": json.dumps({
+                "disease": "Tomato Early Blight",
+                "confidence": 0.84,
+                "agreeWithPhone": True,
+                "urgency": "HIGH",
+                "advice": "Remove infected lower leaves and confirm fungicide dose with KVK.",
+            })}]}}
+        }
+        with patch.dict(os.environ, {"API_KEY": "test-key", "NOVA_MODEL_ID": "apac.amazon.nova-lite-v1:0"}):
+            result = handler.handler(event, runtime=runtime)
+        self.assertEqual(200, result["statusCode"])
+        body = self.body(result)
+        self.assertEqual("Tomato Early Blight", body["disease"])
+        self.assertTrue(body["agreeWithPhone"])
+        self.assertEqual("HIGH", body["urgency"])
+
+    def test_leaf_opinion_rejects_bad_damage_pct(self):
+        event = {
+            "resource": "/v1/leaf/opinion",
+            "headers": {"x-api-key": "test-key"},
+            "body": json.dumps({
+                "imageB64": base64.b64encode(b"\xff\xd8\xff\xe0\x00\x10JFIF").decode("ascii"),
+                "topGuesses": [],
+                "damagePct": 140,
+            }),
+        }
+        with patch.dict(os.environ, {"API_KEY": "test-key", "NOVA_MODEL_ID": "apac.amazon.nova-lite-v1:0"}):
+            result = handler.handler(event, runtime=MagicMock())
+        self.assertEqual(400, result["statusCode"])
 
 
 if __name__ == "__main__":

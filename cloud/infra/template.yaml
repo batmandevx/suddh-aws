@@ -193,6 +193,12 @@ Resources:
             Path: /v1/hotspots
             Method: get
             Auth: { ApiKeyRequired: false }   # the public map reads this
+        Inspect:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Api
+            Path: /v1/hotspots/inspect
+            Method: post
         Every15Min:
           Type: Schedule
           Properties: { Schedule: rate(15 minutes) }
@@ -305,6 +311,9 @@ Resources:
         Post:
           Type: Api
           Properties: { RestApiId: !Ref Api, Path: /v1/purity/vote, Method: post }
+        LeafOpinion:
+          Type: Api
+          Properties: { RestApiId: !Ref Api, Path: /v1/leaf/opinion, Method: post }
 
   # ---------- Ask Shuddh online agent (lane B, CR 9) ----------
   # cloud/deploy.sh builds ../.build/strands (strands-agents for python3.13 arm64) before packaging.

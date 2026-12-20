@@ -117,9 +117,11 @@ fun LensScreen(app: AppState) {
     var shot by remember { mutableStateOf<Bitmap?>(null) }
     var facts by remember { mutableStateOf<ImageFacts?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var cloudLabel by remember { mutableStateOf<com.shuddh.lab.core.Cloud.LabelScan?>(null) }
+    var cloudBusy by remember { mutableStateOf(false) }
 
     fun analyse(b: Bitmap) {
-        shot = b; busy = true; facts = null
+        shot = b; busy = true; facts = null; cloudLabel = null
         scope.launch { facts = Vision.analyse(b); busy = false }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -183,11 +185,27 @@ fun LensScreen(app: AppState) {
             }
             BtnRow {
                 Btn("Get verdict") { app.show(lensVerdict(f)) }
+                if (com.shuddh.lab.core.Cloud.aiReady(com.shuddh.lab.core.Cloud.config(app.prefs)) && shot != null) {
+                    Btn(if (cloudBusy) "Checking AWS…" else "☁️ AWS Rekognition FSSAI", primary = false, enabled = !cloudBusy) {
+                        cloudBusy = true
+                        scope.launch {
+                            cloudLabel = com.shuddh.lab.core.Cloud.readPacketLabel(app.prefs, shot!!)
+                            cloudBusy = false
+                        }
+                    }
+                }
                 Btn("✨ Ask AI about this", primary = false) { app.pendingImage = f; app.pendingBitmap = shot; app.go(Screen.ASSISTANT) }
                 if (l.expiry != null) Btn("🥫 Add to pantry", primary = false) {
                     app.pendingPantryName = f.labels.firstOrNull()?.first?.replaceFirstChar { it.uppercase() } ?: "Packaged food"
                     app.pendingPantryExpiry = l.expiry
                     app.go(Screen.PANTRY)
+                }
+            }
+            cloudLabel?.let { cl ->
+                Glass(glow = Palette.blue) {
+                    Text("AWS · REKOGNITION LABEL CHECK", color = Palette.blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Badge(cl.license?.let { "FSSAI $it (Rekognition)" } ?: "No 14-digit FSSAI found in cloud OCR", if (cl.license != null) Palette.accent else Palette.amber)
+                    if (cl.lines.isNotEmpty()) Note("Detected lines: " + cl.lines.take(5).joinToString(" · "))
                 }
             }
         }

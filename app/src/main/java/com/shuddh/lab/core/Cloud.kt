@@ -27,6 +27,9 @@ object Cloud {
     data class Hotspot(val pincode: String, val product: String, val unsafe: Int, val total: Int, val z: Double, val status: String, val since: Long)
     data class PurityVote(val fam: String, val weight: Double, val waterPct: Double?, val reason: String)
     data class AgentReply(val reply: String, val toolCall: ToolCall?)
+    data class Translated(val text: String, val source: String, val target: String)
+    data class LabelScan(val license: String?, val lines: List<String>)
+    data class LeafOpinion(val disease: String, val confidence: Double, val agreeWithPhone: Boolean, val urgency: String, val advice: String)
 
     private const val PREF = "cloud"
 
@@ -156,6 +159,53 @@ object Cloud {
             }
         } else null
         if (reply.isBlank() && proposed == null) null else AgentReply(reply, proposed)
+    }.getOrNull()
+
+    fun speakJson(text: String, lang: String): JSONObject? {
+        val t = text.trim().take(600)
+        val l = if (lang == "en") "en" else "hi"
+        return if (t.isBlank()) null else JSONObject().put("text", t).put("lang", l)
+    }
+
+    fun translateJson(text: String, target: String): JSONObject? {
+        val t = text.trim().take(2000)
+        if (t.isBlank() || target !in setOf("en", "hi", "te", "ta", "kn", "mr", "bn", "gu", "ml", "pa")) return null
+        return JSONObject().put("text", t).put("target", target)
+    }
+
+    fun parseTranslated(body: String): Translated? = runCatching {
+        val o = JSONObject(body)
+        val text = o.getString("text").trim()
+        if (text.isBlank()) null else Translated(text, o.optString("source", "auto"), o.optString("target"))
+    }.getOrNull()
+
+    fun parseLabelScan(body: String): LabelScan? = runCatching {
+        val o = JSONObject(body)
+        val lic = if (o.isNull("license")) null else o.optString("license").ifBlank { null }
+        val arr = o.optJSONArray("lines") ?: JSONArray()
+        val lines = (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } }
+        LabelScan(lic, lines)
+    }.getOrNull()
+
+    fun leafOpinionJson(imageB64: String, topGuesses: List<String>, damagePct: Int): JSONObject? {
+        if (imageB64.isBlank()) return null
+        return JSONObject()
+            .put("imageB64", imageB64)
+            .put("topGuesses", JSONArray(topGuesses.take(3)))
+            .put("damagePct", damagePct.coerceIn(0, 100))
+    }
+
+    fun parseLeafOpinion(body: String): LeafOpinion? = runCatching {
+        val o = JSONObject(body)
+        val disease = o.getString("disease").trim().take(120)
+        val conf = o.optDouble("confidence", 0.5).coerceIn(0.0, 1.0)
+        if (disease.isBlank()) null else LeafOpinion(
+            disease = disease,
+            confidence = conf,
+            agreeWithPhone = o.optBoolean("agreeWithPhone", true),
+            urgency = o.optString("urgency", "MODERATE").uppercase(Locale.ROOT),
+            advice = o.optString("advice").trim().take(400),
+        )
     }.getOrNull()
 
     fun parseHotspots(body: String): List<Hotspot> {
@@ -311,6 +361,65 @@ object Cloud {
         }
         return null
     }
+
+    /** Speaks text via Amazon Polly neural voice (Kajal, hi/en). Returns true if audio played, false to fall back offline. */
+    suspend fun speakPolly(ctx: android.content.Context, p: Prefs, text: String, lang: String = "hi"): Boolean =
+        withContext(Dispatchers.IO) {
+            val c = config(p)
+            if (!ready(c)) return@withContext false
+            val req = speakJson(text, lang) ?: return@withContext false
+            runCatching {
+                val (code, body) = call(c, "POST", "/v1/speak", req, connectTimeoutMs = 4_000, readTimeoutMs = 10_000)
+                if (code != 200) return@runCatching false
+                val b64 = JSONObject(body).optString("audioB64")
+                if (b64.isBlank()) return@runCatching false
+                val mp3 = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+                val f = java.io.File(ctx.cacheDir, "polly_verdict.mp3").apply { writeBytes(mp3) }
+                val mp = android.media.MediaPlayer()
+                mp.setDataSource(f.absolutePath)
+                mp.setOnCompletionListener { runCatching { it.release() } }
+                mp.prepare()
+                mp.start()
+                true
+            }.getOrDefault(false)
+        }
+
+    /** Translates complaint/verdict text via Amazon Translate + Comprehend auto-detect. */
+    suspend fun translateText(p: Prefs, text: String, target: String): Translated? =
+        withContext(Dispatchers.IO) {
+            val c = config(p)
+            if (!ready(c)) return@withContext null
+            val req = translateJson(text, target) ?: return@withContext null
+            runCatching {
+                val (code, body) = call(c, "POST", "/v1/translate", req, connectTimeoutMs = 4_000, readTimeoutMs = 10_000)
+                if (code == 200) parseTranslated(body) else null
+            }.getOrNull()
+        }
+
+    /** Reads a 14-digit FSSAI licence off a packet photo using Amazon Rekognition (requires photo opt-in). */
+    suspend fun readPacketLabel(p: Prefs, bitmap: Bitmap): LabelScan? =
+        withContext(Dispatchers.IO) {
+            val c = config(p)
+            if (!aiReady(c)) return@withContext null
+            runCatching {
+                val b64 = jpegBase64(bitmap) ?: return@runCatching null
+                val (code, body) = call(c, "POST", "/v1/label", JSONObject().put("imageB64", b64), connectTimeoutMs = 4_000, readTimeoutMs = 10_000)
+                if (code == 200) parseLabelScan(body) else null
+            }.getOrNull()
+        }
+
+    /** Optional CrispRoots Leaf Doctor 2nd opinion from Amazon Bedrock Nova (requires photo opt-in). */
+    suspend fun leafOpinion(p: Prefs, bitmap: Bitmap, topGuesses: List<String>, damagePct: Int): LeafOpinion? =
+        withContext(Dispatchers.IO) {
+            val c = config(p)
+            if (!aiReady(c)) return@withContext null
+            runCatching {
+                val b64 = jpegBase64(bitmap) ?: return@runCatching null
+                val req = leafOpinionJson(b64, topGuesses, damagePct) ?: return@runCatching null
+                val (code, body) = call(c, "POST", "/v1/leaf/opinion", req, connectTimeoutMs = 4_000, readTimeoutMs = 12_000)
+                if (code == 200) parseLeafOpinion(body) else null
+            }.getOrNull()
+        }
 
     /** Optional online Strands Ask Shuddh call (CR 10). Null means off, offline, or upstream error -> local router runs. */
     suspend fun askAgent(p: Prefs, message: String, lang: Lang, history: List<Pair<Boolean, String>> = emptyList()): AgentReply? =

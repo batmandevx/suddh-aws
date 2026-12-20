@@ -77,8 +77,25 @@ def public_view(items):
                "total": int(i["total"]), "z": float(i["z"]), "status": i["status"], "since": int(i["since"])}
         if i.get("lat") is not None:
             row["lat"], row["lon"] = float(i["lat"]), float(i["lon"])
+        if i.get("inspectedAt") is not None:
+            row["inspectedAt"] = int(i["inspectedAt"])
+            if i.get("inspectedNote"):
+                row["inspectedNote"] = str(i["inspectedNote"])
         rows.append(row)
     return sorted(rows, key=lambda h: -h["z"])
+
+
+def validate_inspect(body):
+    """Pure validator for POST /v1/hotspots/inspect {district, pincode, product, note?}."""
+    if not isinstance(body, dict):
+        return None, "invalid JSON object"
+    district = str(body.get("district", "")).strip().lower()
+    pincode = str(body.get("pincode", "")).strip()
+    product = str(body.get("product", "")).strip().lower()
+    note = str(body.get("note", "Official sample drawn by food safety officer")).strip()[:240]
+    if not district or not pincode or product not in {"milk", "honey", "juice", "oil", "water", "other"}:
+        return None, "district, pincode, and valid product are required"
+    return {"district": district, "pincode": pincode, "product": product, "note": note}, None
 
 
 def alert_text(h):
@@ -113,8 +130,13 @@ def run_job(now_ms=None):
     for h in found:
         key = {"district": h["district"], "sk": f"{h['pincode']}#{h['product']}"}
         prev = hotspots.get_item(Key=key).get("Item", {})
-        hotspots.put_item(Item={**key, **{k: (str(v) if isinstance(v, float) else v) for k, v in h.items() if k != "district"},
-                                "updated": now_ms, "expires": now_ms // 1000 + 7 * 86_400})
+        item = {**key, **{k: (str(v) if isinstance(v, float) else v) for k, v in h.items() if k != "district"},
+                "updated": now_ms, "expires": now_ms // 1000 + 7 * 86_400}
+        if prev.get("inspectedAt") is not None:
+            item["inspectedAt"] = prev["inspectedAt"]
+            if prev.get("inspectedNote"):
+                item["inspectedNote"] = prev["inspectedNote"]
+        hotspots.put_item(Item=item)
         if h["status"] == "ALERT" and prev.get("status") != "ALERT":
             sns.publish(TopicArn=os.environ["ALERT_TOPIC"], Subject="Shuddh adulteration alert", Message=alert_text(h))
             alerts += 1
@@ -128,8 +150,32 @@ def handler(event, _ctx):
 
     import boto3
     from boto3.dynamodb.conditions import Key
-    district = ((event.get("queryStringParameters") or {}).get("district") or "").strip().lower()
     table = boto3.resource("dynamodb").Table(os.environ["HOTSPOTS_TABLE"])
+
+    if event.get("httpMethod") == "POST":
+        try:
+            body = json.loads(event.get("body") or "{}")
+        except json.JSONDecodeError:
+            return {"statusCode": 400, "headers": {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+                    "body": json.dumps({"error": "invalid JSON"})}
+        req, err = validate_inspect(body)
+        if err:
+            return {"statusCode": 400, "headers": {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+                    "body": json.dumps({"error": err})}
+        now_ms = int(time.time() * 1000)
+        key = {"district": req["district"], "sk": f"{req['pincode']}#{req['product']}"}
+        existing = table.get_item(Key=key).get("Item")
+        if not existing:
+            return {"statusCode": 404, "headers": {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+                    "body": json.dumps({"error": "hotspot not found"})}
+        existing["inspectedAt"] = now_ms
+        existing["inspectedNote"] = req["note"]
+        table.put_item(Item=existing)
+        return {"statusCode": 200,
+                "headers": {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+                "body": json.dumps({"ok": True, "inspectedAt": now_ms, "inspectedNote": req["note"]})}
+
+    district = ((event.get("queryStringParameters") or {}).get("district") or "").strip().lower()
     if district:
         items = table.query(KeyConditionExpression=Key("district").eq(district))["Items"]
     else:

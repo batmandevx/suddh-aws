@@ -25,7 +25,9 @@ Screen: open Shuddh → Purity → Milk → place the glass → the measurement 
 > back. Water doesn't scatter light, milk does. Three independent checks vote, and the app tells you how sure it is.
 > This sample has about thirty-five percent added water. It works with no internet at all."
 
-The app reads the verdict aloud with the phone's voice (works offline).
+Tap "🔊 Listen in Hindi" on the verdict card.
+
+> "And for people who can't read the screen, Amazon Polly reads the result aloud in Hindi."
 
 **1:00–1:20 · The AI second opinion**
 Screen: the verdict's "Cloud AI" vote line; then the Bedrock console.
@@ -45,7 +47,10 @@ live map with the red pin.
 Screen: "Send to food officer" → full complaint text → "Yes, send". Then scan the PDF's QR code with a second phone →
 the verify page says "Report on record".
 
-> "Send to food officer builds a report, locks it in S3 Object Lock, and emails the officer through SES. The QR code
+Tap "Telugu" in the complaint dialog's language bar before "Yes, send".
+
+> "Send to food officer builds a report, locks it in S3 Object Lock, translates it into the officer's language with
+> Amazon Translate, and emails it through SES. The QR code
 > proves the report was never changed. Try to upload a different file, and S3 refuses it."
 
 **2:20–2:40 · Built on AWS**

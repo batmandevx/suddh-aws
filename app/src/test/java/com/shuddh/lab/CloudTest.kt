@@ -203,3 +203,28 @@ class CloudAgentTest {
         assertNull(direct.toolCall)
     }
 }
+
+class CloudMediaAndLeafTest {
+    @Test fun speakAndTranslateValidateInputs() {
+        assertEquals("hi", Cloud.speakJson("नमस्ते", "hi")!!.getString("lang"))
+        assertNull(Cloud.speakJson("   ", "hi"))
+        assertEquals("te", Cloud.translateJson("Unsafe milk", "te")!!.getString("target"))
+        assertNull(Cloud.translateJson("Unsafe milk", "xx"))
+        val tr = Cloud.parseTranslated("""{"text":"సురక్షితం కాదు","source":"en","target":"te"}""")!!
+        assertEquals("en", tr.source)
+        assertEquals("te", tr.target)
+    }
+
+    @Test fun parsesRekognitionLabelAndLeafNovaOpinion() {
+        val lbl = Cloud.parseLabelScan("""{"license":"10021011000452","lines":["FSSAI 10021011000452","BEST BEFORE"]}""")!!
+        assertEquals("10021011000452", lbl.license)
+        assertEquals(2, lbl.lines.size)
+
+        val req = Cloud.leafOpinionJson("jpeg-b64", listOf("Tomato: Early blight (62%)"), 28)!!
+        assertEquals(28, req.getInt("damagePct"))
+        val op = Cloud.parseLeafOpinion("""{"disease":"Tomato Early Blight","confidence":0.84,"agreeWithPhone":true,"urgency":"HIGH","advice":"Remove lower infected leaves and spray copper oxychloride."}""")!!
+        assertEquals("Tomato Early Blight", op.disease)
+        assertTrue(op.agreeWithPhone)
+        assertEquals("HIGH", op.urgency)
+    }
+}

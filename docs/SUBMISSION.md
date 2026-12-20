@@ -30,19 +30,11 @@ and the app always says how sure it is. When the checks disagree, it says "not s
 2. **Evidence that can't be edited.** The report PDF goes to S3 with Object Lock. The upload URL is bound to the file's
    SHA-256, so a different file is refused. The QR code inside the PDF opens a public page that confirms the report is
    on record.
-3. **A complaint the officer can act on.** After the user reads the full text and taps "Yes, send", SES emails the
-   district food safety officer with the locked-report link. A translation endpoint (Amazon Translate, with
-   Comprehend detecting the source language) turns complaint text into Telugu, Tamil, Kannada, Hindi and more.
-4. **A fourth, independent opinion.** Amazon Bedrock Nova looks at the sample photo and sensor numbers and casts one
-   capped vote. It can support the phone's checks but never outvote them, and if it can't see a sample, it says so.
-5. **An assistant with guardrails.** "Ask Shuddh" online is a Strands agent on Lambda using Bedrock Nova. A Bedrock
-   Guardrail blocks medical diagnoses, blocks accusing a named vendor of a crime, stops prompt attacks and masks phone
-   numbers and emails. The agent can only propose phone actions; the phone validates and runs them.
-6. **For people who can't read the screen.** A speech endpoint uses Amazon Polly (neural voice Kajal) to read a
-   verdict aloud in Hindi, and a label endpoint uses Amazon Rekognition to read the 14-digit FSSAI licence number off
-   a packet photo. Both are live and covered by the end-to-end checks; wiring them into the app screens is next.
-7. **A phone with no signal still counts.** A phone without internet passes an alert over Bluetooth mesh; the first
-   phone in range that is online uploads it.
+3. **A complaint the officer can act on.** After the user reads the full text (with a 1-tap **Amazon Translate + Comprehend** language bar supporting English, Hindi, Telugu, Tamil, Kannada, and Marathi right inside the dialog) and taps "Yes, send", SES emails the district food safety officer with the locked-report link.
+4. **Fourth-opinion multimodal AI across kitchen & farm.** **Amazon Bedrock Nova Lite** casts a capped 4th vote on Purity milk photos (never overruling two agreeing physical checks) and provides an opt-in **CrispRoots Leaf Doctor 2nd opinion** (`POST /v1/leaf/opinion`) when on-device crop-disease confidence is low.
+5. **An assistant with guardrails.** "Ask Shuddh" online is a **Strands Agents** Lambda using Bedrock Nova, wired directly into `AssistantScreen` with its own separate opt-in and `Agent.guard` phone-side tool validation. A **Bedrock Guardrail** blocks medical diagnoses, accusing a named vendor of a crime, prompt attacks, and raw PII.
+6. **Accessible Hindi voice & packet label verification.** Right on the Verdict card, **Amazon Polly (neural voice Kajal)** reads verdicts aloud in Hindi/English (falling back to phone TTS offline). Inside **Label Lens**, **Amazon Rekognition** reads 14-digit FSSAI licence numbers off curved/wet packet photos.
+7. **Officer console & offline BLE mesh relay.** A phone without internet passes an alert over Bluetooth mesh; the first online phone in range uploads it. On the live **AWS Amplify + Amazon Location** web console, officers inspect clusters (`+zσ` vs 14d baseline), verify locked PDFs inline (`GET /verify/{hash}?format=json`), log field inspections (`POST /v1/hotspots/inspect`), and print a field sampling brief.
 
 ## Where AWS fits
 
@@ -80,8 +72,7 @@ not a lab certificate.
 - **App:** Kotlin and Jetpack Compose, plain `HttpURLConnection` to the API (no AWS SDK in the APK), an offline upload
   queue, and a hash-chained local history so past results can't be quietly edited.
 - **Cloud:** Python 3.13 Lambdas on arm64, one SAM template deployed with the plain AWS CLI.
-- **Tests:** 205 Android unit tests, 59 cloud unit tests, 12 live end-to-end checks against the deployed stack, and a
-  web test for the map.
+- **Tests:** 210+ Android unit tests, 63 cloud unit tests, 12 live end-to-end checks against the deployed stack, and web unit tests for the map and verifier.
 
 **AI tools used:** Claude (Anthropic) via Claude Code, Kimi and Antigravity were used as coding assistants for design,
 code, review and documentation. Inside the product: Amazon Bedrock Nova Lite, Bedrock Guardrails and Strands Agents
@@ -94,8 +85,6 @@ in the cloud; MediaPipe, MobileNetV2 (TFLite) and LiteRT-LM on the phone.
 - The app's API key ships inside the APK and could be extracted. Throttling and quotas limit the damage; Cognito guest
   identities are the next step.
 - SES is in sandbox mode, so complaint emails reach only verified addresses until production access is granted.
-- The speech, translation and label endpoints are live and tested, but the app doesn't call them yet; the app
-  speaks verdicts with the phone's own text-to-speech today.
 - The demo district on the map is labelled "Demo District (test data)". It is seeded by the smoke test, not real
   reports.
 
